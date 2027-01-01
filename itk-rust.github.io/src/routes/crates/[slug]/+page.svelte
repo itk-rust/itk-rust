@@ -10,7 +10,7 @@
 <DocPage lede={crate.summary}>
   <h2 id="add">Add it</h2>
   <CodeSample language="sh" code={`cargo add ${crate.slug}`} />
-  <p>Not on crates.io yet.</p>
+  <p><a href={`https://crates.io/crates/${crate.slug}`}>{crate.slug} on crates.io</a></p>
 
   <h2 id="provides">What it provides</h2>
   <ul>

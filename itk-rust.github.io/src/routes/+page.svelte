@@ -6,8 +6,7 @@
   import { REPO } from '#lib/data/crates.js';
 
   const sections = SECTIONS.map((s) => ({ href: s.href, label: s.title, blurb: s.blurb }));
-  const start = `git clone https://github.com/itk-rust/itk-rust.git && cd itk-rust
-cargo install --path itk --locked
+  const start = `cargo install itk
 
 itk fake head-ct head.nii.gz        # synthetic data
 itk info head.nii.gz --stats
@@ -33,7 +32,7 @@ itk filter gaussian head.nii.gz smooth.nrrd --sigma 1`;
       <a class="call" href="/docs/quickstart/">Quick start</a>
       <a href={REPO}>Source on GitHub</a>
     </p>
-    <p class="release">Version 0.1.0 is not released yet.</p>
+    <p class="release">Version 0.1.0. <a href="/docs/install/">Install options</a></p>
   </section>
 
   <section>
