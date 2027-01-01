@@ -1,0 +1,59 @@
+# Called by release.yml (dist's post-announce-jobs) after the GitHub Release
+# exists. Attaches the Scoop manifest, the Chocolatey package, and .deb files.
+# Publishing them to a bucket, the Chocolatey repository, or an APT repository
+# is a separate, deliberate step: see packaging/README.md.
+name: Packages
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ fromJson(inputs.plan).announcement_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the release archives
+        run: gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D release
+      - name: Build the Scoop manifest and .deb files
+        run: |
+          bin/scoop-manifest release out/itk.json
+          bin/deb-package release out
+      - name: Attach them to the release
+        run: gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber out/*
+
+  chocolatey:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ fromJson(inputs.plan).announcement_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and test the package
+        shell: bash
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D release -p '*windows*'
+          bin/choco-package release choco
+          choco pack choco/itk.nuspec --output-directory out
+          choco install itk --source "$(cygpath -w out)" --yes
+          itk --version
+      - name: Attach it to the release
+        shell: bash
+        run: gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber out/*.nupkg

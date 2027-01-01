@@ -1,0 +1,67 @@
+#!/bin/sh
+# Builds itk_<version>_<arch>.deb from the release's static Linux binaries.
+#
+# Usage: bin/deb-package DIR OUTDIR
+#   DIR     holds itk-<cpu>-unknown-linux-musl.tar.gz for each CPU to package
+#   OUTDIR  receives the .deb files
+# Needs dpkg-deb.
+set -eu
+[ "$#" -eq 2 ] || { echo "usage: bin/deb-package DIR OUTDIR" >&2; exit 2; }
+dir=$1
+out=$2
+root=$(cd "$(dirname "$0")/.." && pwd)
+version=$(tr -d '\r' < "$root/Cargo.toml" | sed -n 's/^version = "\(.*\)"$/\1/p' | head -n 1)
+[ -n "$version" ] || { echo "$0: no version in Cargo.toml" >&2; exit 1; }
+repository=https://github.com/itk-rust/itk-rust
+description="Read, write, convert, filter, segment, and register medical images"
+
+# checksum FILE: its SHA-256 in lowercase. Git Bash has only sha256sum.
+checksum() {
+    if command -v shasum > /dev/null; then shasum -a 256 "$1"; else sha256sum "$1"; fi |
+        cut -d ' ' -f 1
+}
+# need FILE: stop unless the release archive is there.
+need() {
+    [ -s "$1" ] || { echo "$0: no such file, or empty: $1" >&2; exit 2; }
+}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$out"
+built=0
+for pair in x86_64:amd64 aarch64:arm64; do
+    cpu=${pair%:*}
+    arch=${pair#*:}
+    archive="$dir/itk-$cpu-unknown-linux-musl.tar.gz"
+    [ -s "$archive" ] || continue
+    mkdir -p "$work/$arch/unpacked" "$work/$arch/pkg/DEBIAN" \
+        "$work/$arch/pkg/usr/bin" "$work/$arch/pkg/usr/share/doc/itk"
+    tar -xzf "$archive" -C "$work/$arch/unpacked"
+    binary=$(find "$work/$arch/unpacked" -type f -name itk | head -n 1)
+    [ -n "$binary" ] || { echo "deb-package: no itk in $archive" >&2; exit 1; }
+    pkg="$work/$arch/pkg"
+    cp "$binary" "$pkg/usr/bin/itk"
+    cat "$root/NOTICE" > "$pkg/usr/share/doc/itk/copyright"
+    printf '\nOn Debian systems the Apache License 2.0 is in /usr/share/common-licenses/Apache-2.0.\n' \
+        >> "$pkg/usr/share/doc/itk/copyright"
+    chmod -R u=rwX,go=rX "$pkg"
+    chmod 755 "$pkg/usr/bin/itk"
+    size=$(du -sk "$pkg/usr" | cut -f 1)
+    cat <<CONTROL > "$pkg/DEBIAN/control"
+Package: itk
+Version: $version
+Architecture: $arch
+Maintainer: Joel Parker Henderson <joel@joelparkerhenderson.com>
+Installed-Size: $size
+Section: science
+Priority: optional
+Homepage: https://itk-rust.github.io/
+Description: $description
+ The itk command of ITK for Rust, an independent project inspired by the
+ Insight Toolkit (ITK). It is not affiliated with or endorsed by NumFOCUS or
+ the Insight Software Consortium, and is not a medical device.
+CONTROL
+    dpkg-deb --root-owner-group --build "$pkg" "$out/itk_${version}_$arch.deb" > /dev/null
+    built=$((built + 1))
+done
+[ "$built" -gt 0 ] || { echo "deb-package: no Linux archives in $dir" >&2; exit 2; }

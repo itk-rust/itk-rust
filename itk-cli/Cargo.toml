@@ -1,0 +1,34 @@
+[package]
+name = "itk-cli"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Command line interface for ITK for Rust: inspect, convert, filter, segment, register, and fake medical images. Inspired by the Insight Toolkit (ITK)."
+readme = "README.md"
+keywords = ["itk", "medical", "imaging", "cli", "dicom"]
+categories = ["command-line-utilities", "science"]
+
+[[bin]]
+name = "itk-cli"
+path = "src/main.rs"
+doc = false
+
+# Release binaries and packages are built from the `itk` crate only.
+[package.metadata.dist]
+dist = false
+
+[dependencies]
+itk-core = { version = "0.1.0", path = "../itk-core" }
+itk-fake = { version = "0.1.0", path = "../itk-fake" }
+itk-filter = { version = "0.1.0", path = "../itk-filter" }
+itk-io = { version = "0.1.0", path = "../itk-io" }
+itk-registration = { version = "0.1.0", path = "../itk-registration" }
+itk-segmentation = { version = "0.1.0", path = "../itk-segmentation" }
+clap = { version = "4.6", features = ["derive"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,18 @@
+[package]
+name = "itk-core"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "N-dimensional medical image types, geometry, interpolation, and transforms. Part of ITK for Rust, inspired by the Insight Toolkit (ITK)."
+readme = "README.md"
+keywords = ["itk", "medical", "imaging", "image"]
+categories = ["science", "multimedia::images"]
+
+[dependencies]
+
+[lints]
+workspace = true

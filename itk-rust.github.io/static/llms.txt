@@ -1,0 +1,13 @@
+# ITK for Rust
+
+> Pure Rust crates and an `itk` command for reading, writing, and processing
+> medical images. Independent project inspired by the Insight Toolkit (ITK,
+> https://itk.org); not ITK, not affiliated. Apache-2.0. Not a medical device.
+
+## Pages
+
+- [Install](https://itk-rust.github.io/docs/install/)
+- [Quick start](https://itk-rust.github.io/docs/quickstart/)
+- [Command line](https://itk-rust.github.io/docs/cli/)
+- [Crates](https://itk-rust.github.io/crates/)
+- [Credits](https://itk-rust.github.io/credits/)

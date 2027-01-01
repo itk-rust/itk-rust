@@ -1,0 +1,14 @@
+# ITK for Rust
+
+> Pure Rust crates and an `itk` command for reading, writing, and processing
+> medical images. Independent project inspired by the Insight Toolkit (ITK,
+> https://itk.org); not ITK, not affiliated. Apache-2.0. Not a medical device.
+
+## Docs
+
+- [README](README.md): overview and crate list
+- [INSTALL](INSTALL.md): command, libraries, feature flags
+- [Specification](spec/index.md): required behaviour
+- [Interoperability](spec/interoperability.md): what was checked against ITK
+- [Comparisons](COMPARISONS.md): limits, and when to use ITK
+- [AGENTS](AGENTS.md): how to change this repository

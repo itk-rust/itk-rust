@@ -1,0 +1,26 @@
+[package]
+name = "itk-io"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Read and write medical images: NIfTI, NRRD, MetaImage, PNG, and DICOM (feature). Part of ITK for Rust, inspired by the Insight Toolkit (ITK)."
+readme = "README.md"
+keywords = ["itk", "nifti", "nrrd", "metaimage", "medical"]
+categories = ["science", "multimedia::images"]
+
+[features]
+default = ["dicom"]
+dicom = ["dep:itk-dicom"]
+
+[dependencies]
+itk-core = { version = "0.1.0", path = "../itk-core" }
+itk-dicom = { version = "0.1.0", path = "../itk-dicom", optional = true }
+flate2 = "1.2"
+png = "0.18"
+
+[lints]
+workspace = true

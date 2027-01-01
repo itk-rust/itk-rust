@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+title: 'ITK for Rust: read, write, and process medical images'
+message: >-
+  If you use this software, please cite it, and cite the Insight Toolkit (ITK)
+  that inspired it.
+type: software
+version: 0.1.0
+authors:
+  - given-names: Joel Parker
+    family-names: Henderson
+    email: joel@joelparkerhenderson.com
+    orcid: 'https://orcid.org/0009-0000-4681-282X'
+repository-code: 'https://github.com/itk-rust/itk-rust'
+url: 'https://itk-rust.github.io'
+license: Apache-2.0
+references:
+  - type: article
+    title: 'ITK: enabling reproducible research and open science'
+    authors:
+      - family-names: McCormick
+        given-names: Matthew
+      - family-names: Liu
+        given-names: Xiaoxiao
+      - family-names: Jomier
+        given-names: Julien
+      - family-names: Marion
+        given-names: Charles
+      - family-names: Ibanez
+        given-names: Luis
+    journal: Frontiers in Neuroinformatics
+    volume: 8
+    start: 13
+    year: 2014
+    doi: 10.3389/fninf.2014.00013

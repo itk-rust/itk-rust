@@ -1,0 +1,38 @@
+#!/bin/sh
+# Adds .deb files to a signed, flat APT repository, kept as static files (for
+# example on GitHub Pages). Older versions already there stay installable.
+#
+# Usage: bin/apt-repository DEBDIR REPODIR GPG_KEY_ID
+# Needs dpkg-scanpackages (Debian package dpkg-dev, Homebrew dpkg), gpg, gzip.
+set -eu
+[ "$#" -eq 3 ] || { echo "usage: bin/apt-repository DEBDIR REPODIR GPG_KEY_ID" >&2; exit 2; }
+debs=$1
+repo=$2
+key=$3
+
+mkdir -p "$repo"
+cp "$debs"/*.deb "$repo/"
+cd "$repo"
+dpkg-scanpackages --multiversion . /dev/null > Packages
+gzip -9nkf Packages
+
+sha256() {
+    if command -v shasum > /dev/null; then shasum -a 256 "$1"; else sha256sum "$1"; fi |
+        cut -d ' ' -f 1
+}
+{
+    echo "Origin: itk-rust"
+    echo "Label: itk-rust"
+    echo "Suite: stable"
+    echo "Architectures: amd64 arm64"
+    echo "Date: $(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S UTC')"
+    echo "SHA256:"
+    for file in Packages Packages.gz; do
+        echo " $(sha256 "$file") $(wc -c < "$file" | tr -d ' ') $file"
+    done
+} > Release
+
+gpg --local-user "$key" --yes --clearsign -o InRelease Release
+gpg --local-user "$key" --yes --armor --detach-sign -o Release.gpg Release
+gpg --yes --armor --export "$key" > itk.asc
+touch .nojekyll

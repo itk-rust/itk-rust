@@ -1,0 +1,22 @@
+[package]
+name = "itk-dicom"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Read DICOM images and series, and write synthetic DICOM series. Part of ITK for Rust, inspired by the Insight Toolkit (ITK)."
+readme = "README.md"
+keywords = ["itk", "dicom", "medical", "imaging"]
+categories = ["science", "parser-implementations"]
+
+[dependencies]
+itk-core = { version = "0.1.0", path = "../itk-core" }
+dicom-core = "0.10"
+dicom-dictionary-std = "0.10"
+dicom-object = "0.10"
+
+[lints]
+workspace = true

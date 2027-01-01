@@ -1,0 +1,245 @@
+//! NRRD (`.nrrd`, and detached `.nhdr` for reading).
+
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{BufReader, Read, Write};
+use std::path::Path;
+
+use flate2::{Compression as Level, write::GzEncoder};
+use itk_core::{AnyImage, Error, Geometry, MAX_DIM, Pixel, PixelType, Result};
+
+use crate::WriteOptions;
+use crate::raw::{self, Compression};
+
+fn pixel_type(name: &str) -> Result<PixelType> {
+    Ok(match name {
+        "signed char" | "int8" | "int8_t" => PixelType::I8,
+        "uchar" | "unsigned char" | "uint8" | "uint8_t" => PixelType::U8,
+        "short" | "short int" | "signed short" | "signed short int" | "int16" | "int16_t" => {
+            PixelType::I16
+        }
+        "ushort" | "unsigned short" | "unsigned short int" | "uint16" | "uint16_t" => {
+            PixelType::U16
+        }
+        "int" | "signed int" | "int32" | "int32_t" => PixelType::I32,
+        "uint" | "unsigned int" | "uint32" | "uint32_t" => PixelType::U32,
+        "float" => PixelType::F32,
+        "double" => PixelType::F64,
+        other => return Err(Error::unsupported(format!("NRRD type {other:?}"))),
+    })
+}
+
+/// The signs that turn a NRRD space into LPS.
+fn to_lps(space: &str) -> Result<[f64; 3]> {
+    match space.to_ascii_lowercase().as_str() {
+        "left-posterior-superior" | "lps" => Ok([1.0, 1.0, 1.0]),
+        "right-anterior-superior" | "ras" => Ok([-1.0, -1.0, 1.0]),
+        "left-anterior-superior" | "las" => Ok([1.0, -1.0, 1.0]),
+        other => Err(Error::unsupported(format!("NRRD space {other:?}"))),
+    }
+}
+
+/// `(a,b,c) (d,e,f)` as vectors of length `n`.
+fn vectors(text: &str, n: usize, what: &str) -> Result<Vec<Vec<f64>>> {
+    let mut out = Vec::new();
+    let mut rest = text.trim();
+    while !rest.is_empty() {
+        let inner = rest
+            .strip_prefix('(')
+            .and_then(|r| r.split_once(')'))
+            .ok_or_else(|| Error::unsupported(format!("NRRD {what}: {text:?}")))?;
+        out.push(raw::numbers(&inner.0.replace(',', " "), n, what)?);
+        rest = inner.1.trim_start();
+    }
+    Ok(out)
+}
+
+pub fn read(path: &Path) -> Result<AnyImage> {
+    let mut reader = BufReader::new(File::open(path)?);
+    let mut used = 0;
+    let magic = raw::header_line(&mut reader, &mut used)?.unwrap_or_default();
+    if !magic.starts_with("NRRD000") {
+        return Err(Error::format("not a NRRD file"));
+    }
+    let mut fields = HashMap::new();
+    while let Some(line) = raw::header_line(&mut reader, &mut used)? {
+        if line.is_empty() {
+            break;
+        }
+        // Comments start with #, and key/value pairs use ":=".
+        if line.starts_with('#') || line.contains(":=") {
+            continue;
+        }
+        if let Some((key, value)) = line.split_once(':') {
+            fields.insert(key.trim().to_ascii_lowercase(), value.trim().to_string());
+        }
+    }
+    let get = |names: &[&str]| {
+        names
+            .iter()
+            .find_map(|n| fields.get(*n).map(String::as_str))
+    };
+    let require = |name: &str| get(&[name]).ok_or_else(|| Error::format(format!("no NRRD {name}")));
+
+    let ndim: usize = require("dimension")?
+        .parse()
+        .ok()
+        .filter(|n| (1..=MAX_DIM).contains(n))
+        .ok_or_else(|| Error::unsupported("NRRD dimension must be 1 to 4"))?;
+    let size = raw::numbers::<usize>(require("sizes")?, ndim, "sizes")?;
+    let mut geometry = Geometry::new(&size)?;
+    let pixel_type = pixel_type(require("type")?)?;
+
+    if let Some(directions) = get(&["space directions"]) {
+        let (space_dim, signs) = match get(&["space"]) {
+            Some(space) => (3, to_lps(space)?),
+            None => (
+                require("space dimension")?
+                    .parse()
+                    .map_err(|_| Error::format("space dimension"))?,
+                [1.0; 3],
+            ),
+        };
+        if space_dim != ndim {
+            return Err(Error::unsupported(
+                "NRRD axes outside space, such as vector components",
+            ));
+        }
+        let sign = |r: usize| signs.get(r).copied().unwrap_or(1.0);
+        let axes = vectors(directions, ndim, "space directions")?;
+        if axes.len() != ndim {
+            return Err(Error::format("space directions count"));
+        }
+        let spacing: Vec<f64> = axes
+            .iter()
+            .map(|a| a.iter().map(|v| v * v).sum::<f64>().sqrt())
+            .collect();
+        geometry = geometry.with_spacing(&spacing)?;
+        let direction: Vec<f64> = (0..ndim * ndim)
+            .map(|k| sign(k / ndim) * axes[k % ndim][k / ndim] / spacing[k % ndim])
+            .collect();
+        geometry = geometry.with_direction(&direction)?;
+        if let Some(origin) = get(&["space origin"]) {
+            let origin = vectors(origin, ndim, "space origin")?;
+            let [origin] = origin.as_slice() else {
+                return Err(Error::format("space origin"));
+            };
+            let origin: Vec<f64> = origin
+                .iter()
+                .enumerate()
+                .map(|(r, v)| sign(r) * v)
+                .collect();
+            geometry = geometry.with_origin(&origin)?;
+        }
+    } else if let Some(spacings) = get(&["spacings"]) {
+        geometry = geometry.with_spacing(&raw::numbers(spacings, ndim, "spacings")?)?;
+    }
+
+    if get(&["line skip", "lineskip", "byte skip", "byteskip"]).is_some_and(|v| v != "0") {
+        return Err(Error::unsupported("NRRD line or byte skip"));
+    }
+    let big_endian = get(&["endian"]) == Some("big");
+    if get(&["endian"]).is_none() && pixel_type.size() > 1 && require("encoding")? != "ascii" {
+        return Err(Error::format("no NRRD endian"));
+    }
+    let detached = match get(&["data file", "datafile"]) {
+        Some(name) if name.starts_with("LIST") || name.contains('%') => {
+            return Err(Error::unsupported("NRRD data split across files"));
+        }
+        Some(name) => Some(File::open(raw::detached_path(path, name)?)?),
+        None => None,
+    };
+    let data: Box<dyn Read> = match detached {
+        Some(file) => Box::new(file),
+        None => Box::new(reader),
+    };
+    match require("encoding")? {
+        "raw" => raw::read_pixels(data, Compression::None, pixel_type, big_endian, geometry),
+        "gzip" | "gz" => {
+            raw::read_pixels(data, Compression::Gzip, pixel_type, big_endian, geometry)
+        }
+        "ascii" | "text" | "txt" => read_ascii(data, pixel_type, geometry),
+        other => Err(Error::unsupported(format!("NRRD encoding {other:?}"))),
+    }
+}
+
+fn read_ascii(data: Box<dyn Read>, pixel_type: PixelType, geometry: Geometry) -> Result<AnyImage> {
+    // A generous bound on the text one number needs.
+    let limit = (geometry.len() as u64).saturating_mul(32);
+    let mut text = String::new();
+    data.take(limit).read_to_string(&mut text)?;
+    let mut bytes = Vec::new();
+    let mut count = 0;
+    for word in text.split_ascii_whitespace().take(geometry.len()) {
+        let value: f64 = word
+            .parse()
+            .map_err(|_| Error::format(format!("NRRD value {word:?}")))?;
+        value.write_le(&mut bytes);
+        count += 1;
+    }
+    if count != geometry.len() {
+        return Err(Error::format("pixel data is truncated"));
+    }
+    let doubles = raw::decode(&bytes, PixelType::F64, false, geometry)?;
+    Ok(doubles.cast_to(pixel_type))
+}
+
+pub fn write(path: &Path, image: &AnyImage, options: WriteOptions) -> Result<()> {
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("nhdr"))
+    {
+        return Err(Error::unsupported("writing detached .nhdr; write .nrrd"));
+    }
+    let geometry = image.geometry();
+    let n = geometry.ndim();
+    let type_name = match image.pixel_type() {
+        PixelType::U8 => "uint8",
+        PixelType::I8 => "int8",
+        PixelType::U16 => "uint16",
+        PixelType::I16 => "int16",
+        PixelType::U32 => "uint32",
+        PixelType::I32 => "int32",
+        PixelType::F32 => "float",
+        PixelType::F64 => "double",
+    };
+    let sizes: Vec<String> = geometry.size().iter().map(usize::to_string).collect();
+    let vector = |values: Vec<f64>| {
+        let values: Vec<String> = values.iter().map(f64::to_string).collect();
+        format!("({})", values.join(","))
+    };
+    let directions: Vec<String> = (0..n)
+        .map(|c| {
+            vector(
+                (0..n)
+                    .map(|r| geometry.direction_at(r, c) * geometry.spacing()[c])
+                    .collect(),
+            )
+        })
+        .collect();
+    let space = if n == 3 {
+        "space: left-posterior-superior".to_string()
+    } else {
+        format!("space dimension: {n}")
+    };
+    let header = format!(
+        "NRRD0004\ntype: {type_name}\ndimension: {n}\n{space}\nsizes: {}\nspace directions: {}\nkinds: {}\nendian: little\nencoding: {}\nspace origin: {}\n\n",
+        sizes.join(" "),
+        directions.join(" "),
+        vec!["domain"; n].join(" "),
+        if options.compress { "gzip" } else { "raw" },
+        vector(geometry.origin().to_vec()),
+    );
+    let payload = raw::encode(image);
+    raw::write_atomically(path, |w| {
+        w.write_all(header.as_bytes())?;
+        if options.compress {
+            let mut encoder = GzEncoder::new(w, Level::default());
+            encoder.write_all(&payload)?;
+            encoder.finish()?;
+        } else {
+            w.write_all(&payload)?;
+        }
+        Ok(())
+    })
+}

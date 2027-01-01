@@ -1,0 +1,19 @@
+[package]
+name = "itk-filter"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Medical image filters: intensity, smoothing, gradient, geometry, resampling, statistics. Part of ITK for Rust, inspired by the Insight Toolkit (ITK)."
+readme = "README.md"
+keywords = ["itk", "filter", "medical", "imaging"]
+categories = ["science", "multimedia::images"]
+
+[dependencies]
+itk-core = { version = "0.1.0", path = "../itk-core" }
+
+[lints]
+workspace = true

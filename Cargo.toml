@@ -1,0 +1,45 @@
+[workspace]
+resolver = "3"
+members = [
+  "itk",
+  "itk-cli",
+  "itk-core",
+  "itk-dicom",
+  "itk-fake",
+  "itk-filter",
+  "itk-io",
+  "itk-registration",
+  "itk-segmentation",
+]
+
+[workspace.package]
+version = "0.1.0"
+authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+repository = "https://github.com/itk-rust/itk-rust"
+homepage = "https://itk-rust.github.io/"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+# Medical images: an integer overflow must be detected, not wrapped.
+[profile.release]
+overflow-checks = true
+
+[profile.dist]
+inherits = "release"
+lto = "thin"
+
+# Image loops are unusably slow unoptimized, including under `cargo test`.
+[profile.dev]
+opt-level = 1

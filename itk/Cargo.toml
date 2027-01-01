@@ -1,0 +1,52 @@
+[package]
+name = "itk"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Medical image reading, writing, processing, segmentation, and registration in pure Rust, plus the `itk` command. An independent project inspired by the Insight Toolkit (ITK); not affiliated with or endorsed by NumFOCUS."
+readme = "README.md"
+keywords = ["itk", "medical", "imaging", "dicom", "nifti"]
+categories = ["science", "multimedia::images", "command-line-utilities"]
+
+[[bin]]
+name = "itk"
+path = "src/main.rs"
+required-features = ["cli"]
+doc = false
+
+# `cli` is on by default so that `cargo install itk` installs the command.
+# Library users: `default-features = false`, then pick features.
+[features]
+default = ["cli"]
+io = ["dep:itk-io"]
+dicom = ["io", "itk-io/dicom", "dep:itk-dicom"]
+filter = ["dep:itk-filter"]
+segmentation = ["filter", "dep:itk-segmentation"]
+registration = ["filter", "dep:itk-registration"]
+fake = ["dep:itk-fake"]
+cli = ["full", "dep:itk-cli"]
+full = ["io", "dicom", "filter", "segmentation", "registration", "fake"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[dependencies]
+itk-core = { version = "0.1.0", path = "../itk-core" }
+itk-cli = { version = "0.1.0", path = "../itk-cli", optional = true }
+itk-dicom = { version = "0.1.0", path = "../itk-dicom", optional = true }
+itk-fake = { version = "0.1.0", path = "../itk-fake", optional = true }
+itk-filter = { version = "0.1.0", path = "../itk-filter", optional = true }
+itk-io = { version = "0.1.0", path = "../itk-io", optional = true, default-features = false }
+itk-registration = { version = "0.1.0", path = "../itk-registration", optional = true }
+itk-segmentation = { version = "0.1.0", path = "../itk-segmentation", optional = true }
+
+[[test]]
+name = "main"
+required-features = ["cli"]
+
+[lints]
+workspace = true

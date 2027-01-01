@@ -1,0 +1,33 @@
+[workspace]
+members = ["cargo:."]
+
+# Config for 'dist' (cargo-dist)
+[dist]
+cargo-dist-version = "0.33.1"
+ci = "github"
+# The Homebrew formula is attached to each release; see packaging/README.md.
+installers = ["shell", "powershell", "homebrew"]
+tap = "itk-rust/homebrew-tap"
+# Linux builds are musl: static, so one .deb runs on any Debian or Ubuntu.
+targets = [
+  "aarch64-apple-darwin",
+  "aarch64-pc-windows-msvc",
+  "aarch64-unknown-linux-musl",
+  "x86_64-apple-darwin",
+  "x86_64-pc-windows-msvc",
+  "x86_64-unknown-linux-musl",
+]
+unix-archive = ".tar.gz"
+windows-archive = ".zip"
+pr-run-mode = "plan"
+# Apache-2.0 section 4: the NOTICE file travels with the binaries.
+include = ["./NOTICE"]
+# Scoop, Chocolatey, and .deb files, attached to the release dist creates.
+post-announce-jobs = ["./packages"]
+
+[dist.github-custom-job-permissions]
+packages = { contents = "write" }
+
+[dist.github-custom-runners]
+aarch64-unknown-linux-musl = "ubuntu-24.04-arm"
+aarch64-pc-windows-msvc = "windows-11-arm"

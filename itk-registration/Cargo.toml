@@ -1,0 +1,20 @@
+[package]
+name = "itk-registration"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Intensity-based medical image registration: translation, rigid, affine. Part of ITK for Rust, inspired by the Insight Toolkit (ITK)."
+readme = "README.md"
+keywords = ["itk", "registration", "medical", "imaging"]
+categories = ["science", "multimedia::images"]
+
+[dependencies]
+itk-core = { version = "0.1.0", path = "../itk-core" }
+itk-filter = { version = "0.1.0", path = "../itk-filter" }
+
+[lints]
+workspace = true

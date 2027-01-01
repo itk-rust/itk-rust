@@ -1,0 +1,33 @@
+# Supply-chain policy. Run: cargo deny --all-features check
+[advisories]
+yanked = "deny"
+ignore = [
+  # 2027-01-01: `encoding` is unmaintained. It reaches us only through
+  # dicom-encoding 0.10; there is no upgrade. Remove when dicom-rs drops it.
+  "RUSTSEC-2021-0153",
+  # 2027-01-01: `chrono` is marked unmaintained. It reaches us only through
+  # dicom-core 0.10. Same rule.
+  "RUSTSEC-2026-0543",
+]
+
+[licenses]
+allow = [
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  # Public domain dedication: the text encoding tables dicom-rs uses.
+  "CC0-1.0",
+  "MIT",
+  "Unicode-3.0",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
