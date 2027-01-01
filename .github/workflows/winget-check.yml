@@ -1,0 +1,45 @@
+# Validates and installs the winget manifest of a release on a Windows runner,
+# which winget-pkgs asks for before a pull request. Run it by hand.
+name: Winget check
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v0.1.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Write the manifest from the release archives
+        shell: bash
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D release -p '*windows*'
+          bin/winget-manifest release winget
+      - name: Validate, install, and run
+        shell: pwsh
+        run: |
+          winget settings --enable LocalManifestFiles
+          winget validate --manifest winget
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          winget install --manifest winget --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $links = "$env:LOCALAPPDATA\Microsoft\WinGet\Links;$env:ProgramFiles\WinGet\Links"
+          $env:PATH = "$links;$env:PATH"
+          itk
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          itk --version
+          itk fake sphere sphere.nrrd
+          itk info sphere.nrrd
+          winget uninstall --manifest winget --disable-interactivity

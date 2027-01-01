@@ -44,6 +44,11 @@
   spaced, or gantry-tilted slices are errors, as is an ambiguous series choice.
 - Written files are Secondary Capture, for test data only.
 
+## Command line
+
+- With no arguments, print the same text as `--help` and exit 0.
+- A command that fails exits non-zero and says why on standard error.
+
 ## Processing
 
 - Neighbourhoods repeat the edge pixel past the border.

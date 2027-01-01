@@ -101,3 +101,22 @@ fn errors_are_reported() {
     assert!(s.run("fake checkerboard @c.png --labels @l.nrrd").is_err());
     assert!(s.run("fake head-ct @h.nrrd --size 4,4").is_err());
 }
+
+#[test]
+fn a_bare_command_prints_the_help_and_succeeds() {
+    let run = |arguments: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_itk-cli"))
+            .args(arguments)
+            .output()
+            .unwrap()
+    };
+    let (bare, help) = (run(&[]), run(&["--help"]));
+    assert!(bare.status.success());
+    assert!(bare.stderr.is_empty());
+    assert_eq!(bare.stdout, help.stdout);
+    assert!(
+        String::from_utf8(bare.stdout)
+            .unwrap()
+            .contains("Usage: itk")
+    );
+}

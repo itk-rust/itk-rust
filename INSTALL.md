@@ -1,7 +1,10 @@
 # Install
 
-Nothing is published yet (0.1.0 is unreleased). Until a release exists, use
-[From source](#from-source).
+| channel | 0.1.0 |
+| ------- | ----- |
+| Cargo | available |
+| Chocolatey, Winget | submitted, waiting for their reviewers |
+| Homebrew, Scoop, APT | not yet available |
 
 ## The command
 
@@ -13,6 +16,7 @@ sudo apt install itk                   # Debian and Ubuntu, after adding our rep
 
 ```powershell
 choco install itk                      # Windows
+winget install itk-rust.itk            # Windows
 scoop bucket add itk-rust https://github.com/itk-rust/scoop-bucket
 scoop install itk-rust/itk             # Windows
 ```
@@ -46,7 +50,8 @@ sudo apt install itk
 
 ### Windows
 
-`choco install itk` needs the package to pass Chocolatey's moderation. Scoop
+`choco install itk` and `winget install itk-rust.itk` work once Chocolatey's and
+Microsoft's reviewers accept the packages. Scoop
 uses the project's own bucket. Each release also carries `.zip` archives for
 x64 and Arm.
 

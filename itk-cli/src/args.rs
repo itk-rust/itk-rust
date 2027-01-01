@@ -12,10 +12,11 @@ This project is not affiliated with or endorsed by them. Not a medical device.";
 /// Inputs may be .nii, .nii.gz, .nrrd, .nhdr, .mha, .mhd, .png, .dcm, or a
 /// directory holding one DICOM series.
 #[derive(Parser)]
-#[command(name = "itk", version, after_help = CREDIT)]
+#[command(name = "itk", bin_name = "itk", version, after_help = CREDIT)]
 pub struct Cli {
+    /// Absent when the command is run bare, which prints the help.
     #[command(subcommand)]
-    pub command: Command,
+    pub command: Option<Command>,
 }
 
 #[derive(Args)]

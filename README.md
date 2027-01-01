@@ -3,8 +3,9 @@
 Read, write, and process medical images in pure Rust: a set of crates and the
 `itk` command, inspired by the [Insight Toolkit (ITK)](https://itk.org).
 
-> **Status: 0.1.0, not yet released.** No package is published yet, so the
-> install commands below do not work until it is. Build from source meanwhile.
+> **Status: 0.1.0.** The crates are on crates.io, so `cargo install itk` works.
+> The other package channels below are not all available yet; see
+> [INSTALL.md](INSTALL.md).
 
 > This is an independent project. It is not ITK, not a binding to ITK, and not
 > affiliated with or endorsed by NumFOCUS or the Insight Software Consortium.

@@ -22,12 +22,14 @@ The downloads in every package need the release to be **public**.
 | Homebrew | create `itk-rust/homebrew-tap` | copy `itk.rb` to `Formula/` |
 | Scoop | create `itk-rust/scoop-bucket` | copy `itk.json` to `bucket/` |
 | Chocolatey | chocolatey.org account and API key | `choco push` the `.nupkg`; wait for moderation |
+| Winget | a fork of `microsoft/winget-pkgs`, and their CLA | run `bin/winget-manifest`, open a pull request |
 | APT | create `itk-rust/apt` with GitHub Pages, and a GPG signing key | `bin/apt-repository debs/ apt/ <key>`, commit, push |
 
 ## Scripts
 
 - `bin/scoop-manifest DIR OUTFILE`
 - `bin/choco-package DIR OUTDIR`
+- `bin/winget-manifest DIR OUTDIR`
 - `bin/deb-package DIR OUTDIR` (needs `dpkg-deb`)
 - `bin/apt-repository DEBDIR REPODIR GPG_KEY_ID`
 

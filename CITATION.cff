@@ -5,6 +5,7 @@ message: >-
   that inspired it.
 type: software
 version: 0.1.0
+date-released: 2027-01-01
 authors:
   - given-names: Joel Parker
     family-names: Henderson

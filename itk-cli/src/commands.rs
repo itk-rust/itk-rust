@@ -1,6 +1,7 @@
 use std::io::Write;
 use std::path::Path;
 
+use clap::CommandFactory;
 use itk_core::interpolate::Interpolation;
 use itk_core::transform::{Affine, TransformKind};
 use itk_core::{AnyImage, Error, Image, Pixel, Result, with_image};
@@ -38,7 +39,11 @@ fn list(values: &[f64]) -> String {
 }
 
 pub fn execute(cli: Cli, out: &mut impl Write) -> Result<()> {
-    match cli.command {
+    let Some(command) = cli.command else {
+        write!(out, "{}", Cli::command().render_long_help())?;
+        return Ok(());
+    };
+    match command {
         Command::Info { input, stats } => {
             let image = itk_io::read(input)?;
             let g = image.geometry();
