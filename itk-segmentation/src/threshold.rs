@@ -12,6 +12,11 @@ pub fn otsu_threshold<T: Pixel>(image: &Image<T>, bins: usize) -> Result<f64> {
     if stats.max <= stats.min {
         return Ok(stats.min);
     }
+    if !(stats.max - stats.min).is_finite() {
+        return Err(itk_core::Error::invalid(
+            "the image holds infinite values, so it has no histogram",
+        ));
+    }
     let counts = histogram(image, bins, stats.min, stats.max)?;
     let width = (stats.max - stats.min) / bins as f64;
     let centre = |k: usize| stats.min + (k as f64 + 0.5) * width;

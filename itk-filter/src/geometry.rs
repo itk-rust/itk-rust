@@ -2,6 +2,22 @@ use itk_core::interpolate::{Interpolation, sample};
 use itk_core::transform::Affine;
 use itk_core::{Error, Geometry, Image, MAX_DIM, Pixel, Result};
 
+/// The most pixels a filter will produce from a smaller image. A mistyped
+/// spacing or padding can otherwise ask for more memory than a machine has.
+const PIXEL_LIMIT: usize = 1 << 31;
+
+fn check_output(size: &[usize]) -> Result<()> {
+    size.iter()
+        .try_fold(1usize, |n, &s| n.checked_mul(s))
+        .filter(|&n| n <= PIXEL_LIMIT)
+        .map(|_| ())
+        .ok_or_else(|| {
+            Error::invalid(format!(
+                "the result would be too large: {size:?} is more than {PIXEL_LIMIT} pixels"
+            ))
+        })
+}
+
 /// A geometry with a new size whose pixel zero is at `index` of `source`, with
 /// the same direction and the given spacing.
 fn regrid(source: &Geometry, size: &[usize], index: &[f64], spacing: &[f64]) -> Result<Geometry> {
@@ -62,7 +78,8 @@ pub fn region_of_interest<T: Pixel>(
 ///
 /// # Errors
 ///
-/// If the counts differ from the dimension or the result is too large.
+/// If the counts differ from the dimension, or the result would have more than
+/// 2^31 pixels.
 pub fn pad<T: Pixel>(
     image: &Image<T>,
     lower: &[usize],
@@ -76,6 +93,7 @@ pub fn pad<T: Pixel>(
         .map(|a| g.size()[a].checked_add(lower[a])?.checked_add(upper[a]))
         .collect::<Option<Vec<_>>>()
         .ok_or_else(|| Error::invalid("padded size is too large"))?;
+    check_output(&size)?;
     let index: Vec<f64> = lower.iter().map(|&l| -(l as f64)).collect();
     let geometry = regrid(g, &size, &index, g.spacing())?;
     Image::from_fn(geometry, |i| {
@@ -259,7 +277,8 @@ pub fn resample<T: Pixel>(
 ///
 /// # Errors
 ///
-/// If the spacing is not positive or the result is too large.
+/// If the spacing is not positive, or the result would have more than 2^31
+/// pixels.
 pub fn resample_spacing<T: Pixel>(
     image: &Image<T>,
     spacing: &[f64],
@@ -277,6 +296,7 @@ pub fn resample_spacing<T: Pixel>(
                 .max(1.0) as usize
         })
         .collect();
+    check_output(&size)?;
     let reference = regrid(g, &size, &vec![0.0; g.ndim()], spacing)?;
     // A new grid can reach past the old one by part of a pixel: repeat the edge.
     let limit = g.size4();

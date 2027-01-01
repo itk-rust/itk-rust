@@ -77,6 +77,17 @@ fn morphology() {
 }
 
 #[test]
+fn an_enormous_radius_is_an_error() {
+    let speck = picture(&["...", ".#.", "..."]);
+    for radius in [65, usize::MAX / 2, usize::MAX] {
+        for operation in [dilate, erode, opening, closing] {
+            let e = operation(&speck, radius, Shape::Ball).unwrap_err();
+            assert!(e.to_string().contains("too large"), "{e}");
+        }
+    }
+}
+
+#[test]
 fn holes_are_filled_only_when_enclosed() {
     let ring = picture(&["###.#", "#.#..", "###.."]);
     assert_eq!(

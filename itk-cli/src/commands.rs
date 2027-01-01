@@ -217,7 +217,12 @@ fn run_filter(f: Filter) -> Result<()> {
             center,
             width,
         } => on!(files, i => filter::intensity_window(i, center, width, 0u8, 255u8)?),
-        Filter::Rescale { files, min, max } => on!(files, i => rescale(i, min, max)),
+        Filter::Rescale { files, min, max } => {
+            if !(min.is_finite() && max.is_finite()) {
+                return Err(Error::invalid("--min and --max must be finite numbers"));
+            }
+            on!(files, i => rescale(i, min, max))
+        }
         Filter::Resample {
             files,
             spacing,

@@ -39,6 +39,19 @@ fn every_label_appears_and_has_its_value() {
 }
 
 #[test]
+fn what_cannot_be_made_is_an_error() {
+    const HUGE: usize = 100_000;
+    assert!(head_ct([HUGE; 3], 0.0, 0).is_err());
+    assert!(chest_ct([1 << 32, 1, 1], 0.0, 0).is_err());
+    assert!(shepp_logan([HUGE; 2]).is_err());
+    assert!(sphere(&[HUGE; 2], 1.0, 1).is_err());
+    assert!(checkerboard(&[1 << 32, 1], 2).is_err());
+    for noise in [-1.0, f64::NAN, f64::INFINITY] {
+        assert!(head_ct([8, 8, 8], noise, 0).is_err(), "{noise}");
+    }
+}
+
+#[test]
 fn simple_patterns() {
     let s = shepp_logan([64, 64]).unwrap();
     assert_eq!(s.get(&[0, 0]), Some(0.0));

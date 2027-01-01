@@ -111,3 +111,371 @@ fn empty_and_broken_inputs_are_errors() {
     assert!(read_file(&path).is_err());
     assert!(read_series(&scratch.0, None).is_err());
 }
+
+/// A DICOM object without an image, such as a report exported beside a scan.
+fn write_without_pixels(path: &std::path::Path, sop_class: &str, series: &str) {
+    use dicom_core::{DataElement, PrimitiveValue, VR};
+    use dicom_dictionary_std::tags;
+    let mut object = dicom_object::InMemDicomObject::new_empty();
+    for (tag, value) in [
+        (tags::SOP_CLASS_UID, sop_class),
+        (tags::SOP_INSTANCE_UID, "2.25.1"),
+        (tags::SERIES_INSTANCE_UID, series),
+    ] {
+        object.put(DataElement::new(tag, VR::UI, PrimitiveValue::from(value)));
+    }
+    object
+        .with_meta(
+            dicom_object::FileMetaTableBuilder::new()
+                .transfer_syntax("1.2.840.10008.1.2.1")
+                .media_storage_sop_class_uid(sop_class)
+                .media_storage_sop_instance_uid("2.25.1"),
+        )
+        .unwrap()
+        .write_to_file(path)
+        .unwrap();
+}
+
+#[test]
+fn reports_beside_a_series_are_skipped() {
+    let scratch = Scratch::new("report");
+    write_series(&scratch.0, &volume(3), &SeriesInfo::default()).unwrap();
+    // A structured report, in a series of its own as scanners export it.
+    write_without_pixels(
+        &scratch.0.join("report.dcm"),
+        "1.2.840.10008.5.1.4.1.1.88.11",
+        "2.25.2",
+    );
+    let image = read_series(&scratch.0, None).unwrap();
+    assert_eq!(image.geometry().size(), [6, 5, 3]);
+}
+
+#[test]
+fn an_image_object_without_pixels_is_still_an_error() {
+    let scratch = Scratch::new("hollow");
+    write_series(&scratch.0, &volume(3), &SeriesInfo::default()).unwrap();
+    // CT Image Storage: a damaged slice must not be dropped silently.
+    write_without_pixels(
+        &scratch.0.join("slice00004.dcm"),
+        "1.2.840.10008.5.1.4.1.1.2",
+        "2.25.3",
+    );
+    assert!(read_series(&scratch.0, None).is_err());
+}
+
+#[test]
+fn an_unreadable_series_does_not_block_the_chosen_one() {
+    use dicom_core::{DataElement, PrimitiveValue, VR};
+    use dicom_dictionary_std::tags;
+    let scratch = Scratch::new("colour");
+    write_series(&scratch.0, &volume(3), &SeriesInfo::default()).unwrap();
+    let mut colour = dicom_object::open_file(scratch.0.join("slice00001.dcm")).unwrap();
+    colour.put(DataElement::new(
+        tags::SERIES_INSTANCE_UID,
+        VR::UI,
+        PrimitiveValue::from("2.25.4"),
+    ));
+    colour.put(DataElement::new(
+        tags::SAMPLES_PER_PIXEL,
+        VR::US,
+        PrimitiveValue::from(3u16),
+    ));
+    colour.write_to_file(scratch.0.join("scout.dcm")).unwrap();
+
+    // Without a choice, say what can be chosen rather than fail on the scout.
+    let error = read_series(&scratch.0, None).unwrap_err().to_string();
+    assert!(error.contains("2 series"), "{error}");
+    let uid = error
+        .split([' ', ','])
+        .find(|w| w.starts_with("2.25.") && *w != "2.25.4")
+        .unwrap();
+    assert!(read_series(&scratch.0, Some(uid)).is_ok());
+    let error = read_series(&scratch.0, Some("2.25.4")).unwrap_err();
+    assert!(error.to_string().contains("colour"), "{error}");
+}
+
+/// A DICOM file with the given data set, already encoded.
+fn raw_file(syntax: &str, body: &[u8]) -> Vec<u8> {
+    let mut uid = syntax.as_bytes().to_vec();
+    uid.resize(uid.len().next_multiple_of(2), 0);
+    let mut bytes = vec![0u8; 128];
+    bytes.extend_from_slice(b"DICM\x02\0\0\0UL\x04\0");
+    bytes.extend_from_slice(&(uid.len() as u32 + 8).to_le_bytes());
+    bytes.extend_from_slice(b"\x02\0\x10\0UI");
+    bytes.extend_from_slice(&(uid.len() as u16).to_le_bytes());
+    bytes.extend_from_slice(&uid);
+    bytes.extend_from_slice(body);
+    bytes
+}
+
+const EXPLICIT: &str = "1.2.840.10008.1.2.1";
+
+fn refusal(body: &[u8]) -> String {
+    // Tests run side by side, so each call needs a directory of its own.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let serial = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let scratch = Scratch::new(&format!("raw-{serial}"));
+    let path = scratch.0.join("raw.dcm");
+    std::fs::write(&path, raw_file(EXPLICIT, body)).unwrap();
+    read_file(&path).unwrap_err().to_string()
+}
+
+#[test]
+fn a_value_cannot_claim_more_than_the_file_holds() {
+    // A known type, an unrecognised one, and one nested in a sequence item.
+    for body in [
+        &b"\x08\0\x60\0OB\0\0\xf0\xff\xff\xff"[..],
+        &b"\x08\0\x60\0\x7f\0\0\0\x32\x2e\0\xff"[..],
+        &b"\x08\0\x40\x11SQ\0\0\xff\xff\xff\xff\xfe\xff\0\xe0\xff\xff\xff\xff\x08\0\x60\0UN\0\0\0\0\0\x40"[..],
+    ] {
+        let error = refusal(body);
+        assert!(error.contains("longer than"), "{error}");
+    }
+}
+
+#[test]
+fn structure_the_parser_would_misread_is_refused() {
+    // Three bytes of a two byte number, a delimiter with nothing to end, and
+    // compressed fragments under an uncompressed transfer syntax.
+    for (body, expected) in [
+        (&b"\x28\0\x10\0US\x03\0\x01\0\0"[..], "impossible length"),
+        (&b"\xfe\xff\xdd\xe0\x04\0\0\0abcd"[..], "out of place"),
+        (
+            &b"\xe0\x7f\x10\0OB\0\0\xff\xff\xff\xff"[..],
+            "compressed pixel data",
+        ),
+    ] {
+        let error = refusal(body);
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
+#[test]
+fn nesting_without_end_is_refused() {
+    let level = b"\x08\0\x40\x11SQ\0\0\xff\xff\xff\xff\xfe\xff\0\xe0\xff\xff\xff\xff";
+    let error = refusal(&level.repeat(100));
+    assert!(error.contains("nest too deeply"), "{error}");
+}
+
+#[test]
+fn sequences_and_every_uncompressed_encoding_are_read() {
+    use dicom_core::value::{DataSetSequence, Value};
+    use dicom_core::{DataElement, PrimitiveValue, VR};
+    use dicom_dictionary_std::tags;
+    let scratch = Scratch::new("syntaxes");
+    let image = volume(1);
+    write_series(&scratch.0, &image, &SeriesInfo::default()).unwrap();
+    let source = scratch.0.join("slice00001.dcm");
+    for (name, syntax) in [
+        ("implicit", "1.2.840.10008.1.2"),
+        ("explicit", EXPLICIT),
+        ("big", "1.2.840.10008.1.2.2"),
+    ] {
+        let mut object = dicom_object::open_file(&source).unwrap().into_inner();
+        let mut inner = dicom_object::InMemDicomObject::new_empty();
+        inner.put(DataElement::new(
+            tags::CODE_VALUE,
+            VR::SH,
+            PrimitiveValue::from("T-D3000"),
+        ));
+        let mut outer = inner.clone();
+        outer.put(DataElement::new(
+            tags::PURPOSE_OF_REFERENCE_CODE_SEQUENCE,
+            VR::SQ,
+            Value::from(DataSetSequence::from(vec![inner])),
+        ));
+        object.put(DataElement::new(
+            tags::ANATOMIC_REGION_SEQUENCE,
+            VR::SQ,
+            Value::from(DataSetSequence::from(vec![outer.clone(), outer])),
+        ));
+        let path = scratch.0.join(name);
+        object
+            .with_meta(
+                dicom_object::FileMetaTableBuilder::new()
+                    .transfer_syntax(syntax)
+                    .media_storage_sop_class_uid("1.2.840.10008.5.1.4.1.1.7")
+                    .media_storage_sop_instance_uid("2.25.5"),
+            )
+            .unwrap()
+            .write_to_file(&path)
+            .unwrap();
+        let AnyImage::I16(back) = read_file(&path).unwrap() else {
+            panic!("{name}: expected i16");
+        };
+        assert_eq!(back.data(), image.data(), "{name}");
+    }
+}
+
+#[test]
+fn damaged_files_do_not_panic() {
+    let scratch = Scratch::new("damage");
+    write_series(&scratch.0, &volume(1), &SeriesInfo::default()).unwrap();
+    let path = scratch.0.join("slice00001.dcm");
+    let original = std::fs::read(&path).unwrap();
+    // A linear congruential sequence: the same damage on every run.
+    let mut state = 1u64;
+    let mut below = |n: usize| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
+        (state >> 33) as usize % n.max(1)
+    };
+    for round in 0..3000 {
+        let mut bytes = original.clone();
+        for _ in 0..=below(3) {
+            // Past the preamble, which is not parsed.
+            let at = 128 + below(bytes.len().saturating_sub(128));
+            if at >= bytes.len() {
+                break;
+            }
+            match below(4) {
+                0 => bytes[at] = below(256) as u8,
+                1 => bytes.truncate(at),
+                2 => bytes
+                    .iter_mut()
+                    .skip(at)
+                    .take(4)
+                    .for_each(|b| *b = [0, 0xff, 0x7f][below(3)]),
+                _ => {
+                    bytes.drain(at..at + below(bytes.len() - at));
+                }
+            }
+        }
+        std::fs::write(&path, bytes).unwrap();
+        let outcome = std::panic::catch_unwind(|| read_file(&path).is_ok());
+        assert!(outcome.is_ok(), "panic in round {round}");
+    }
+}
+
+/// A 2x2 image of three frames, values 0 to 11, plus the given attributes.
+fn frames(
+    scratch: &Scratch,
+    extra: impl IntoIterator<Item = (dicom_core::Tag, dicom_core::VR, dicom_core::PrimitiveValue)>,
+) -> itk_core::Result<AnyImage> {
+    use dicom_core::{DataElement, PrimitiveValue, VR};
+    use dicom_dictionary_std::tags;
+    let mut object = dicom_object::InMemDicomObject::new_empty();
+    let numbers = [
+        (tags::SAMPLES_PER_PIXEL, 1u16),
+        (tags::ROWS, 2),
+        (tags::COLUMNS, 2),
+        (tags::BITS_ALLOCATED, 16),
+        (tags::BITS_STORED, 16),
+        (tags::PIXEL_REPRESENTATION, 0),
+    ];
+    for (tag, value) in numbers {
+        object.put(DataElement::new(tag, VR::US, PrimitiveValue::from(value)));
+    }
+    let text = [
+        (tags::NUMBER_OF_FRAMES, VR::IS, "3"),
+        (tags::IMAGE_POSITION_PATIENT, VR::DS, "1\\2\\3"),
+        (tags::IMAGE_ORIENTATION_PATIENT, VR::DS, "1\\0\\0\\0\\1\\0"),
+    ];
+    for (tag, vr, value) in text {
+        object.put(DataElement::new(tag, vr, PrimitiveValue::from(value)));
+    }
+    let words: Vec<u16> = (0..12).collect();
+    object.put(DataElement::new(
+        tags::PIXEL_DATA,
+        VR::OW,
+        PrimitiveValue::U16(words.into()),
+    ));
+    for (tag, vr, value) in extra {
+        object.put(DataElement::new(tag, vr, value));
+    }
+    let path = scratch.0.join("frames.dcm");
+    object
+        .with_meta(
+            dicom_object::FileMetaTableBuilder::new()
+                .transfer_syntax("1.2.840.10008.1.2.1")
+                .media_storage_sop_class_uid("1.2.840.10008.5.1.4.1.1.7")
+                .media_storage_sop_instance_uid("2.25.2"),
+        )
+        .unwrap()
+        .write_to_file(&path)
+        .unwrap();
+    read_file(&path)
+}
+
+fn decimal(
+    tag: dicom_core::Tag,
+    value: &str,
+) -> (dicom_core::Tag, dicom_core::VR, dicom_core::PrimitiveValue) {
+    (tag, dicom_core::VR::DS, value.into())
+}
+
+#[test]
+fn a_negative_frame_spacing_runs_against_the_slice_normal() {
+    use dicom_dictionary_std::tags;
+    let scratch = Scratch::new("backwards");
+    let image = frames(&scratch, [decimal(tags::SPACING_BETWEEN_SLICES, "-4")]).unwrap();
+    assert_eq!(image.geometry().spacing()[2], 4.0);
+    assert_eq!(image.geometry().direction_at(2, 2), -1.0);
+    assert_eq!(image.geometry().origin(), [1.0, 2.0, 3.0]);
+}
+
+#[test]
+fn a_dose_grid_takes_its_step_from_the_frame_offsets_and_is_scaled() {
+    use dicom_dictionary_std::tags;
+    let scratch = Scratch::new("dose");
+    let scaling = || decimal(tags::DOSE_GRID_SCALING, "0.5");
+    // Offsets relative to the first frame, or the patient z of each.
+    for (offsets, direction) in [("0\\5\\10", 1.0), ("0\\-5\\-10", -1.0), ("3\\8\\13", 1.0)] {
+        let given = decimal(tags::GRID_FRAME_OFFSET_VECTOR, offsets);
+        let image = frames(&scratch, [given, scaling()]).unwrap();
+        assert_eq!(image.geometry().spacing()[2], 5.0, "{offsets}");
+        assert_eq!(image.geometry().direction_at(2, 2), direction, "{offsets}");
+        assert_eq!(image.cast::<f32>().data()[11], 5.5, "{offsets}");
+    }
+    for offsets in ["0\\5\\20", "0\\0\\0", "0\\5", "7\\12\\17"] {
+        let given = decimal(tags::GRID_FRAME_OFFSET_VECTOR, offsets);
+        assert!(frames(&scratch, [given]).is_err(), "{offsets}");
+    }
+}
+
+#[test]
+fn a_volume_takes_its_place_from_its_detector() {
+    use dicom_core::value::DataSetSequence;
+    use dicom_core::{DataElement, VR};
+    use dicom_dictionary_std::tags;
+    let scratch = Scratch::new("detector");
+    let mut detector = dicom_object::InMemDicomObject::new_empty();
+    for (tag, value) in [
+        (tags::IMAGE_POSITION_PATIENT, "7\\8\\9"),
+        (tags::IMAGE_ORIENTATION_PATIENT, "1\\0\\0\\0\\0\\-1"),
+    ] {
+        detector.put(DataElement::new(tag, VR::DS, value));
+    }
+    // A top-level position would win, so this object has none.
+    let path = scratch.0.join("frames.dcm");
+    frames(&scratch, []).unwrap();
+    let mut object = dicom_object::open_file(&path).unwrap();
+    object.remove_element(tags::IMAGE_POSITION_PATIENT);
+    object.remove_element(tags::IMAGE_ORIENTATION_PATIENT);
+    object.put(DataElement::new(
+        tags::DETECTOR_INFORMATION_SEQUENCE,
+        VR::SQ,
+        DataSetSequence::from(vec![detector]),
+    ));
+    object.write_to_file(&path).unwrap();
+    let image = read_file(&path).unwrap();
+    assert_eq!(image.geometry().origin(), [7.0, 8.0, 9.0]);
+    assert_eq!(image.geometry().direction_at(2, 1), -1.0);
+}
+
+#[test]
+fn values_that_cannot_be_decoded_exactly_are_refused() {
+    use dicom_core::{PrimitiveValue, VR};
+    use dicom_dictionary_std::tags;
+    let scratch = Scratch::new("inexact");
+    let high_bit = |bit: u16| (tags::HIGH_BIT, VR::US, PrimitiveValue::from(bit));
+    assert!(frames(&scratch, [high_bit(15)]).is_ok());
+    assert!(frames(&scratch, [high_bit(11)]).is_err());
+    let table = (
+        tags::MODALITY_LUT_SEQUENCE,
+        VR::LO,
+        PrimitiveValue::from("table"),
+    );
+    assert!(frames(&scratch, [table]).is_err());
+}

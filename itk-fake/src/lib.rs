@@ -10,7 +10,20 @@
 //! # Ok::<(), itk_core::Error>(())
 //! ```
 
-use itk_core::{Geometry, Image, Result};
+use itk_core::{Error, Geometry, Image, Result};
+
+/// The most pixels a phantom may have.
+const PIXEL_LIMIT: usize = 1 << 31;
+
+fn check_size(geometry: &Geometry) -> Result<()> {
+    if geometry.len() > PIXEL_LIMIT {
+        return Err(Error::invalid(format!(
+            "the phantom would be too large: {} pixels",
+            geometry.len()
+        )));
+    }
+    Ok(())
+}
 
 /// A seeded pseudo-random generator (SplitMix64). Not for cryptography.
 #[derive(Clone, Debug)]
@@ -106,9 +119,11 @@ fn grid(size: &[usize], extent: &[f64]) -> Result<Geometry> {
         .zip(&spacing)
         .map(|(&n, s)| -(n.saturating_sub(1) as f64) * s / 2.0)
         .collect();
-    Geometry::new(size)?
+    let geometry = Geometry::new(size)?
         .with_spacing(&spacing)?
-        .with_origin(&origin)
+        .with_origin(&origin)?;
+    check_size(&geometry)?;
+    Ok(geometry)
 }
 
 fn normalized(index: usize, n: usize) -> f64 {
@@ -117,10 +132,13 @@ fn normalized(index: usize, n: usize) -> f64 {
 
 /// Paints ellipsoids in order, later ones on top, then adds noise.
 fn paint(geometry: Geometry, shapes: &[Ellipsoid], noise: f64, seed: u64) -> Result<Phantom> {
+    if !(noise >= 0.0 && noise.is_finite()) {
+        return Err(Error::invalid("noise must be zero or a positive number"));
+    }
     let size = geometry.size4();
     let mut rng = Rng::new(seed);
-    let mut values = Vec::with_capacity(geometry.len());
-    let mut marks = Vec::with_capacity(geometry.len());
+    let mut image = Image::filled(geometry.clone(), 0i16)?;
+    let mut marks = Image::filled(geometry.clone(), labels::BACKGROUND)?;
     for offset in 0..geometry.len() {
         let index = geometry.index_of(offset);
         let p: [f64; 3] = std::array::from_fn(|a| normalized(index[a], size[a]));
@@ -136,12 +154,12 @@ fn paint(geometry: Geometry, shapes: &[Ellipsoid], noise: f64, seed: u64) -> Res
         if noise > 0.0 {
             value += noise * rng.normal();
         }
-        values.push(value.round() as i16);
-        marks.push(label);
+        image.data_mut()[offset] = value.round() as i16;
+        marks.data_mut()[offset] = label;
     }
     Ok(Phantom {
-        image: Image::new(geometry.clone(), values)?,
-        labels: Image::new(geometry, marks)?,
+        image,
+        labels: marks,
     })
 }
 
@@ -150,7 +168,8 @@ fn paint(geometry: Geometry, shapes: &[Ellipsoid], noise: f64, seed: u64) -> Res
 ///
 /// # Errors
 ///
-/// If the size is empty or too large.
+/// If the size is empty or more than 2^31 pixels, or the noise is negative or
+/// not finite.
 pub fn head_ct(size: [usize; 3], noise: f64, seed: u64) -> Result<Phantom> {
     use labels::{BACKGROUND, BRAIN, LESION, SKULL, VENTRICLE};
     let shapes = [
@@ -169,7 +188,8 @@ pub fn head_ct(size: [usize; 3], noise: f64, seed: u64) -> Result<Phantom> {
 ///
 /// # Errors
 ///
-/// If the size is empty or too large.
+/// If the size is empty or more than 2^31 pixels, or the noise is negative or
+/// not finite.
 pub fn chest_ct(size: [usize; 3], noise: f64, seed: u64) -> Result<Phantom> {
     use labels::{BACKGROUND, HEART, LEFT_LUNG, NODULE, RIGHT_LUNG, SPINE};
     let shapes = [
@@ -189,7 +209,7 @@ pub fn chest_ct(size: [usize; 3], noise: f64, seed: u64) -> Result<Phantom> {
 ///
 /// # Errors
 ///
-/// If the size is empty or too large.
+/// If the size is empty or more than 2^31 pixels.
 pub fn shepp_logan(size: [usize; 2]) -> Result<Image<f32>> {
     // value, x radius, y radius, x centre, y centre, angle in degrees.
     const ELLIPSES: [[f64; 6]; 10] = [
@@ -225,7 +245,7 @@ pub fn shepp_logan(size: [usize; 2]) -> Result<Image<f32>> {
 ///
 /// # Errors
 ///
-/// If the size is empty or too large.
+/// If the size is empty or more than 2^31 pixels.
 pub fn sphere(size: &[usize], radius: f64, inside: i16) -> Result<Image<i16>> {
     let extent: Vec<f64> = size.iter().map(|&n| n as f64).collect();
     let geometry = grid(size, &extent)?;
@@ -241,9 +261,10 @@ pub fn sphere(size: &[usize], radius: f64, inside: i16) -> Result<Image<i16>> {
 ///
 /// # Errors
 ///
-/// If the size is empty or too large.
+/// If the size is empty or more than 2^31 pixels.
 pub fn checkerboard(size: &[usize], block: usize) -> Result<Image<u8>> {
     let geometry = Geometry::new(size)?;
+    check_size(&geometry)?;
     let block = block.max(1);
     let ndim = geometry.ndim();
     Image::from_fn(geometry, |i| {

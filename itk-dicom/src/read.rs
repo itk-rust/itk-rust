@@ -4,25 +4,22 @@ use std::path::{Path, PathBuf};
 
 use dicom_core::Tag;
 use dicom_dictionary_std::tags;
-use dicom_object::{DefaultDicomObject, open_file};
+use dicom_object::{DefaultDicomObject, InMemDicomObject, open_file};
 use itk_core::{AnyImage, Error, Geometry, Image, Result};
 
-const NATIVE: [&str; 3] = [
-    "1.2.840.10008.1.2",
-    "1.2.840.10008.1.2.1",
-    "1.2.840.10008.1.2.2",
-];
+use crate::guard;
 
 /// The most pixels accepted in one volume.
 const PIXEL_LIMIT: usize = 1 << 31;
 
 struct Slice {
-    series: String,
     columns: usize,
     rows: usize,
     frames: usize,
     /// Row then column spacing, as DICOM orders them.
     pixel_spacing: [f64; 2],
+    /// The frame or slice step. Negative, in a multi-frame file, when frames
+    /// run against the slice normal.
     between_slices: Option<f64>,
     position: [f64; 3],
     orientation: [f64; 6],
@@ -32,7 +29,36 @@ struct Slice {
     integral: bool,
 }
 
+/// Object classes that carry no image: reports, presentation states, structure
+/// sets and plans, encapsulated documents, waveforms, raw data, and the
+/// directory index. Matched by prefix.
+const NOT_IMAGES: [&str; 11] = [
+    "1.2.840.10008.1.3.10",
+    "1.2.840.10008.5.1.4.1.1.9.",
+    "1.2.840.10008.5.1.4.1.1.11.",
+    "1.2.840.10008.5.1.4.1.1.66",
+    "1.2.840.10008.5.1.4.1.1.67",
+    "1.2.840.10008.5.1.4.1.1.88.",
+    "1.2.840.10008.5.1.4.1.1.104.",
+    "1.2.840.10008.5.1.4.1.1.481.3",
+    "1.2.840.10008.5.1.4.1.1.481.4",
+    "1.2.840.10008.5.1.4.1.1.481.5",
+    "1.2.840.10008.5.1.4.1.1.481.8",
+];
+
+/// Whether an object has no image and is of a class that never has one. An
+/// image object that lost its pixels is not skipped: it is an error.
+fn is_not_an_image(object: &DefaultDicomObject) -> bool {
+    let absent = |tag| object.element_opt(tag).ok().flatten().is_none();
+    let class = text(object, tags::SOP_CLASS_UID).unwrap_or_default();
+    absent(tags::ROWS)
+        && absent(tags::COLUMNS)
+        && absent(tags::PIXEL_DATA)
+        && NOT_IMAGES.iter().any(|prefix| class.starts_with(prefix))
+}
+
 fn open(path: &Path) -> Result<DefaultDicomObject> {
+    guard::check(path).map_err(|e| Error::format(format!("{}: {e}", path.display())))?;
     open_file(path).map_err(|e| Error::format(format!("{}: {e}", path.display())))
 }
 
@@ -41,7 +67,7 @@ fn text(object: &DefaultDicomObject, tag: Tag) -> Option<String> {
     Some(value.trim_end_matches(['\0', ' ']).to_string())
 }
 
-fn floats<const N: usize>(object: &DefaultDicomObject, tag: Tag) -> Result<Option<[f64; N]>> {
+fn floats<const N: usize>(object: &InMemDicomObject, tag: Tag) -> Result<Option<[f64; N]>> {
     let Some(element) = object.element_opt(tag).ok().flatten() else {
         return Ok(None);
     };
@@ -63,14 +89,52 @@ fn integer(object: &DefaultDicomObject, tag: Tag) -> Result<usize> {
         .map_err(|e| Error::format(format!("DICOM {tag}: {e}")))
 }
 
-fn parse(path: &Path) -> Result<Slice> {
-    let object = open(path)?;
-    let syntax = object.meta().transfer_syntax().trim_end_matches('\0');
-    if !NATIVE.contains(&syntax) {
-        return Err(Error::unsupported(format!(
-            "compressed DICOM (transfer syntax {syntax}); decompress it first"
-        )));
+/// The signed frame step of an RT dose grid, from its frame offsets.
+fn dose_step(
+    object: &DefaultDicomObject,
+    frames: usize,
+    position: Option<[f64; 3]>,
+    orientation: Option<[f64; 6]>,
+) -> Result<Option<f64>> {
+    let Some(element) = object
+        .element_opt(tags::GRID_FRAME_OFFSET_VECTOR)
+        .ok()
+        .flatten()
+    else {
+        return Ok(None);
+    };
+    if frames < 2 {
+        return Ok(None);
     }
+    let offsets = element
+        .to_multi_float64()
+        .map_err(|e| Error::format(format!("DICOM frame offsets: {e}")))?;
+    if offsets.len() != frames {
+        return Err(Error::format("DICOM needs one frame offset per frame"));
+    }
+    let step = (offsets[frames - 1] - offsets[0]) / (frames - 1) as f64;
+    let uneven = offsets
+        .iter()
+        .enumerate()
+        .any(|(k, v)| (v - offsets[0] - step * k as f64).abs() > 0.01 * step.abs());
+    if !(step.is_finite() && step.abs() > 1e-4) || uneven {
+        return Err(Error::unsupported("uneven dose frame spacing"));
+    }
+    // Offsets start at zero, measured along the slice normal, or are the
+    // patient z of each plane, which is read only for planes facing +z.
+    if offsets[0].abs() > 1e-4 {
+        let z = position.map(|p| p[2]);
+        let faces_up = orientation.is_some_and(|o| normal(&o)[2] > 0.999);
+        if !(faces_up && z.is_some_and(|z| (z - offsets[0]).abs() < 1e-2)) {
+            return Err(Error::unsupported(
+                "DICOM frame offsets that are not relative to the first frame",
+            ));
+        }
+    }
+    Ok(Some(step))
+}
+
+fn parse(object: &DefaultDicomObject) -> Result<Slice> {
     // Enhanced multi-frame objects keep geometry in functional groups. Reading
     // them without it would invent spacing and orientation.
     if object
@@ -81,19 +145,32 @@ fn parse(path: &Path) -> Result<Slice> {
     {
         return Err(Error::unsupported("enhanced multi-frame DICOM"));
     }
-    if integer(&object, tags::SAMPLES_PER_PIXEL)? != 1 {
+    if integer(object, tags::SAMPLES_PER_PIXEL)? != 1 {
         return Err(Error::unsupported("colour DICOM"));
     }
-    let rows = integer(&object, tags::ROWS)?;
-    let columns = integer(&object, tags::COLUMNS)?;
-    let frames = integer(&object, tags::NUMBER_OF_FRAMES).unwrap_or(1).max(1);
-    let allocated = integer(&object, tags::BITS_ALLOCATED)?;
-    let stored = integer(&object, tags::BITS_STORED)?;
-    let signed = integer(&object, tags::PIXEL_REPRESENTATION)? == 1;
+    let rows = integer(object, tags::ROWS)?;
+    let columns = integer(object, tags::COLUMNS)?;
+    let frames = integer(object, tags::NUMBER_OF_FRAMES).unwrap_or(1).max(1);
+    if object
+        .element_opt(tags::MODALITY_LUT_SEQUENCE)
+        .ok()
+        .flatten()
+        .is_some()
+    {
+        return Err(Error::unsupported("DICOM with a modality lookup table"));
+    }
+    let allocated = integer(object, tags::BITS_ALLOCATED)?;
+    let stored = integer(object, tags::BITS_STORED)?;
+    let signed = integer(object, tags::PIXEL_REPRESENTATION)? == 1;
     if !matches!(allocated, 8 | 16 | 32) || stored == 0 || stored > allocated {
         return Err(Error::unsupported(format!(
             "DICOM with {stored} bits stored in {allocated}"
         )));
+    }
+    if integer(object, tags::HIGH_BIT).is_ok_and(|high| high + 1 != stored) {
+        return Err(Error::unsupported(
+            "DICOM whose high bit is not one less than the bits stored",
+        ));
     }
     let count = rows
         .checked_mul(columns)
@@ -112,8 +189,10 @@ fn parse(path: &Path) -> Result<Slice> {
         return Err(Error::format("DICOM pixel data is truncated"));
     }
 
-    let number = |tag| -> Result<Option<f64>> { Ok(floats::<1>(&object, tag)?.map(|v| v[0])) };
-    let slope = number(tags::RESCALE_SLOPE)?.unwrap_or(1.0);
+    let number = |tag| -> Result<Option<f64>> { Ok(floats::<1>(object, tag)?.map(|v| v[0])) };
+    // An RT dose grid has a scaling of its own, to its dose units.
+    let dose_scaling = number(tags::DOSE_GRID_SCALING)?.unwrap_or(1.0);
+    let slope = number(tags::RESCALE_SLOPE)?.unwrap_or(1.0) * dose_scaling;
     let intercept = number(tags::RESCALE_INTERCEPT)?.unwrap_or(0.0);
     let shift = 32 - stored as u32;
     // `to_bytes` gives host order, which is little-endian on every supported target.
@@ -130,24 +209,44 @@ fn parse(path: &Path) -> Result<Slice> {
         })
         .collect();
 
-    let pixel_spacing = floats::<2>(&object, tags::PIXEL_SPACING)?
-        .or(floats::<2>(&object, tags::IMAGER_PIXEL_SPACING)?);
-    let position = floats::<3>(&object, tags::IMAGE_POSITION_PATIENT)?;
-    let orientation = floats::<6>(&object, tags::IMAGE_ORIENTATION_PATIENT)?;
+    let pixel_spacing = floats::<2>(object, tags::PIXEL_SPACING)?
+        .or(floats::<2>(object, tags::IMAGER_PIXEL_SPACING)?);
+    // Nuclear medicine keeps the geometry of a volume with its detector.
+    let detector = match object
+        .element_opt(tags::DETECTOR_INFORMATION_SEQUENCE)
+        .ok()
+        .flatten()
+        .and_then(|e| e.items())
+    {
+        Some([only]) => Some(only),
+        _ => None,
+    };
+    let mut position = floats::<3>(object, tags::IMAGE_POSITION_PATIENT)?;
+    let mut orientation = floats::<6>(object, tags::IMAGE_ORIENTATION_PATIENT)?;
+    if let Some(detector) = detector {
+        if position.is_none() {
+            position = floats::<3>(detector, tags::IMAGE_POSITION_PATIENT)?;
+        }
+        if orientation.is_none() {
+            orientation = floats::<6>(detector, tags::IMAGE_ORIENTATION_PATIENT)?;
+        }
+    }
+    let between_slices = match dose_step(object, frames, position, orientation)? {
+        Some(step) => Some(step),
+        None => number(tags::SPACING_BETWEEN_SLICES)?
+            .or(number(tags::SLICE_THICKNESS)?.map(f64::abs))
+            .filter(|v| *v != 0.0),
+    };
     Ok(Slice {
-        series: text(&object, tags::SERIES_INSTANCE_UID).unwrap_or_default(),
         columns,
         rows,
         frames,
         pixel_spacing: pixel_spacing.unwrap_or([1.0, 1.0]),
-        between_slices: number(tags::SPACING_BETWEEN_SLICES)?
-            .or(number(tags::SLICE_THICKNESS)?)
-            .map(f64::abs)
-            .filter(|v| *v > 0.0),
+        between_slices,
         position: position.unwrap_or([0.0; 3]),
         orientation: orientation.unwrap_or([1.0, 0.0, 0.0, 0.0, 1.0, 0.0]),
         positioned: position.is_some() && orientation.is_some(),
-        instance: text(&object, tags::INSTANCE_NUMBER)
+        instance: text(object, tags::INSTANCE_NUMBER)
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
         values,
@@ -176,10 +275,15 @@ fn build(
     integral: bool,
 ) -> Result<AnyImage> {
     let o = &first.orientation;
-    let n = normal(o);
+    // A negative step runs the third axis against the slice normal.
+    let n = normal(o).map(|v| v * slice_step.signum());
     // Columns of the matrix: along a row, down a column, through the slices.
     let direction = [o[0], o[3], n[0], o[1], o[4], n[1], o[2], o[5], n[2]];
-    let spacing = [first.pixel_spacing[1], first.pixel_spacing[0], slice_step];
+    let spacing = [
+        first.pixel_spacing[1],
+        first.pixel_spacing[0],
+        slice_step.abs(),
+    ];
     let geometry = Geometry::new(size)?
         .with_spacing(&spacing)?
         .with_origin(&first.position)?
@@ -206,9 +310,13 @@ fn build(
 ///
 /// If the file is not DICOM, or uses an unsupported encoding.
 pub fn read_file(path: impl AsRef<Path>) -> Result<AnyImage> {
-    let mut slice = parse(path.as_ref())?;
+    let mut slice = parse(&open(path.as_ref())?)?;
     let values = std::mem::take(&mut slice.values);
-    let step = slice.between_slices.unwrap_or(1.0);
+    let mut step = slice.between_slices.unwrap_or(1.0);
+    if slice.frames == 1 {
+        // One plane has no direction of travel.
+        step = step.abs();
+    }
     build(
         &[slice.columns, slice.rows, slice.frames],
         &slice,
@@ -240,14 +348,20 @@ pub fn read_series(directory: impl AsRef<Path>, series_uid: Option<&str>) -> Res
         .collect::<std::io::Result<_>>()?;
     paths.sort();
 
-    let mut series: BTreeMap<String, Vec<Slice>> = BTreeMap::new();
+    // Slices that cannot be decoded are kept as errors, and reported only if
+    // their series is the one wanted.
+    let mut series: BTreeMap<String, Vec<Result<Slice>>> = BTreeMap::new();
     for path in paths.iter().filter(|p| p.is_file() && is_dicom(p)) {
         if path.file_name().is_some_and(|n| n == "DICOMDIR") {
             continue;
         }
-        let slice = parse(path)?;
-        if series_uid.is_none_or(|uid| uid == slice.series) {
-            series.entry(slice.series.clone()).or_default().push(slice);
+        let object = open(path)?;
+        if is_not_an_image(&object) {
+            continue;
+        }
+        let uid = text(&object, tags::SERIES_INSTANCE_UID).unwrap_or_default();
+        if series_uid.is_none_or(|wanted| wanted == uid) {
+            series.entry(uid).or_default().push(parse(&object));
         }
     }
     if series.len() > 1 {
@@ -261,7 +375,9 @@ pub fn read_series(directory: impl AsRef<Path>, series_uid: Option<&str>) -> Res
     let mut slices = series
         .into_values()
         .next()
-        .ok_or_else(|| Error::invalid("no matching DICOM images in the directory"))?;
+        .ok_or_else(|| Error::invalid("no matching DICOM images in the directory"))?
+        .into_iter()
+        .collect::<Result<Vec<_>>>()?;
 
     let first = &slices[0];
     let close = |a: &[f64], b: &[f64]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-4);
@@ -279,7 +395,7 @@ pub fn read_series(directory: impl AsRef<Path>, series_uid: Option<&str>) -> Res
 
     let axis = normal(&first.orientation);
     let step = if slices.len() == 1 {
-        first.between_slices.unwrap_or(1.0)
+        first.between_slices.map_or(1.0, f64::abs)
     } else {
         if !slices.iter().all(|s| s.positioned) {
             return Err(Error::unsupported(

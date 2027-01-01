@@ -88,6 +88,25 @@ fn recovers_a_translation_in_3d() {
 }
 
 #[test]
+fn values_that_are_not_numbers_are_an_error_not_an_identity() {
+    let good = blobs([32, 32]);
+    for value in [f32::NAN, f32::INFINITY] {
+        let mut bad = good.clone();
+        bad.data_mut()[32 * 16 + 16] = value;
+        for metric in [Metric::MeanSquares, Metric::Correlation] {
+            let options = Options {
+                metric,
+                ..Options::default()
+            };
+            for (fixed, moving) in [(&bad, &good), (&good, &bad)] {
+                let error = register(fixed, moving, &options).unwrap_err();
+                assert!(error.to_string().contains("finite"), "{metric:?}: {error}");
+            }
+        }
+    }
+}
+
+#[test]
 fn unusable_inputs_are_errors() {
     let image = blobs([32, 32]);
     assert!(register(&image, &blobs([16, 16, 16]), &Options::default()).is_err());

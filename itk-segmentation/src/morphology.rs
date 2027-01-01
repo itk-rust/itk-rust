@@ -13,11 +13,16 @@ pub enum Shape {
 }
 
 fn offsets(ndim: usize, radius: usize, shape: Shape) -> Result<Vec<[isize; MAX_DIM]>> {
+    let too_large = || Error::invalid("structuring element is too large");
+    // Checked first: the width of an enormous radius overflows.
+    if radius > 64 {
+        return Err(too_large());
+    }
     let width = 2 * radius + 1;
     let count = width
         .checked_pow(ndim as u32)
-        .filter(|&n| radius <= 64 && n <= 1 << 20)
-        .ok_or_else(|| Error::invalid("structuring element is too large"))?;
+        .filter(|&n| n <= 1 << 20)
+        .ok_or_else(too_large)?;
     let r = radius as isize;
     // The half-pixel makes small balls round instead of diamond-shaped.
     let limit = (radius as f64 + 0.5).powi(2);

@@ -92,6 +92,16 @@ fn dicom_series_in_and_out() {
 }
 
 #[test]
+fn rescaling_to_a_range_that_is_not_finite_is_an_error() {
+    let s = Scratch::new("rescale");
+    s.ok("fake sphere @a.nrrd --size 8,8,8");
+    for range in ["--min nan --max 1", "--min 0 --max inf"] {
+        let e = s.run(&format!("filter rescale @a.nrrd @b.nrrd {range}"));
+        assert!(e.unwrap_err().to_string().contains("finite"), "{range}");
+    }
+}
+
+#[test]
 fn errors_are_reported() {
     let s = Scratch::new("errors");
     assert!(s.run("info @missing.nii").is_err());

@@ -4,16 +4,22 @@ use crate::statistics;
 
 /// Maps the image's minimum and maximum linearly onto `minimum` and `maximum`.
 /// A constant image maps to `minimum`.
+///
+/// The range is that of the finite values, so that one infinite pixel does not
+/// flatten the rest: infinities go to the ends of the output range, and NaN
+/// stays NaN, or 0 in an integer type. ITK's filter includes infinities in the
+/// range.
 #[must_use]
 pub fn rescale_intensity<T: Pixel, U: Pixel>(image: &Image<T>, minimum: U, maximum: U) -> Image<U> {
-    let stats = statistics(image);
-    window(
-        image,
-        stats.min,
-        stats.max,
-        minimum.to_f64(),
-        maximum.to_f64(),
-    )
+    let (low, high) = image
+        .data()
+        .iter()
+        .map(|v| v.to_f64())
+        .filter(|v| v.is_finite())
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
+            (low.min(v), high.max(v))
+        });
+    window(image, low, high, minimum.to_f64(), maximum.to_f64())
 }
 
 fn window<T: Pixel, U: Pixel>(

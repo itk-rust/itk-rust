@@ -18,6 +18,17 @@ fn ramp(size: &[usize]) -> Image<i16> {
 }
 
 #[test]
+fn rescaling_is_not_ruined_by_values_that_are_not_numbers() {
+    let geometry = Geometry::new(&[6]).unwrap();
+    let values = vec![0.0f32, 1.0, 2.0, f32::INFINITY, f32::NEG_INFINITY, f32::NAN];
+    let image = Image::new(geometry, values).unwrap();
+    assert_eq!(
+        rescale_intensity(&image, 0u8, 200u8).data(),
+        [0, 100, 200, 200, 0, 0]
+    );
+}
+
+#[test]
 fn intensity_filters() {
     let image = ramp(&[5]);
     assert_eq!(
@@ -152,4 +163,11 @@ fn resampling() {
     assert_eq!(fine.geometry().size(), [12, 10]);
     assert_eq!(fine.get(&[2, 0]), image.get(&[1, 0]));
     assert!(resample_spacing(&image, &[0.0, 1.0], Interpolation::Linear).is_err());
+    // A mistyped spacing is refused before any memory is asked for.
+    for spacing in [1e-9, 1e-300] {
+        let error = resample_spacing(&image, &[spacing, spacing], Interpolation::Linear)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("too large"), "{error}");
+    }
 }

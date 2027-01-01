@@ -12,6 +12,12 @@
 //! Geometry is always returned in millimetres in the LPS patient coordinate
 //! system, as ITK does, whatever the file uses.
 //!
+//! Some NIfTI headers are read differently from ITK. Where both `sform` and
+//! `qform` are set and disagree, `sform` is used, and ITK usually takes
+//! `qform`. Where neither is set, the index axes are taken as RAS, and ITK
+//! takes them as LPS. Where `sform` and `pixdim` disagree on spacing, `sform`
+//! is used. `scl_inter` is ignored when `scl_slope` is zero.
+//!
 //! ```no_run
 //! let image = itk_io::read("head.nii.gz")?;
 //! itk_io::write("head.nrrd", &image)?;

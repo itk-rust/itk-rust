@@ -154,9 +154,20 @@ pub fn read(path: &Path) -> Result<AnyImage> {
         3 => 0.001,
         _ => 1.0,
     };
+    // Time units to seconds, the unit written.
+    let time = match header.bytes[123] & 0x38 {
+        16 => 0.001,
+        24 => 0.000_001,
+        _ => 1.0,
+    };
     let pixdim = |a: usize| {
         let v = header.float(76 + 4 * (a + 1)).abs();
-        if v.is_finite() && v > 0.0 { v } else { 1.0 }
+        let unit = if a == 3 { time } else { 1.0 };
+        if v.is_finite() && v > 0.0 {
+            v * unit
+        } else {
+            1.0
+        }
     };
     let spacing3: [f64; 3] = std::array::from_fn(pixdim);
     let (matrix, origin) = placement(&header, &spacing3);
@@ -191,7 +202,7 @@ pub fn read(path: &Path) -> Result<AnyImage> {
     }
     if ndim == 4 {
         spacing[3] = pixdim(3);
-        position[3] = header.float(136);
+        position[3] = header.float(136) * time;
         direction[15] = 1.0;
     }
     let geometry = Geometry::new(&size)?

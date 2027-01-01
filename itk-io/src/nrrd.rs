@@ -88,6 +88,17 @@ pub fn read(path: &Path) -> Result<AnyImage> {
         .ok_or_else(|| Error::unsupported("NRRD dimension must be 1 to 4"))?;
     let size = raw::numbers::<usize>(require("sizes")?, ndim, "sizes")?;
     let mut geometry = Geometry::new(&size)?;
+    // Any other kind of axis holds the components of a pixel, not positions.
+    let positional = |kind: &str| {
+        ["domain", "space", "time", "none", "???"]
+            .iter()
+            .any(|k| kind.eq_ignore_ascii_case(k))
+    };
+    if get(&["kinds"]).is_some_and(|kinds| !kinds.split_ascii_whitespace().all(positional)) {
+        return Err(Error::unsupported(
+            "NRRD axes that are not space or time, such as vector components",
+        ));
+    }
     let pixel_type = pixel_type(require("type")?)?;
 
     if let Some(directions) = get(&["space directions"]) {
@@ -131,8 +142,53 @@ pub fn read(path: &Path) -> Result<AnyImage> {
                 .collect();
             geometry = geometry.with_origin(&origin)?;
         }
-    } else if let Some(spacings) = get(&["spacings"]) {
-        geometry = geometry.with_spacing(&raw::numbers(spacings, ndim, "spacings")?)?;
+    } else {
+        // Without space directions the axes run along the physical ones. A
+        // space to place them in would be guesswork; ITK refuses these too.
+        if get(&["space origin"]).is_some() {
+            return Err(Error::unsupported(
+                "NRRD space origin without space directions",
+            ));
+        }
+        let spacings = get(&["spacings"]);
+        if let Some(spacings) = spacings {
+            if get(&["space", "space dimension"]).is_some() {
+                return Err(Error::unsupported(
+                    "NRRD spacings in a space, without space directions",
+                ));
+            }
+            geometry = geometry.with_spacing(&raw::numbers(spacings, ndim, "spacings")?)?;
+        }
+        let bounds = |names: &[&str]| -> Result<Option<Vec<f64>>> {
+            let values = get(names)
+                .map(|text| raw::numbers::<f64>(text, ndim, names[0]))
+                .transpose()?;
+            // All "nan" says nothing.
+            Ok(values.filter(|v| v.iter().any(|x| x.is_finite())))
+        };
+        if let Some(mins) = bounds(&["axis mins", "axismins"])? {
+            if spacings.is_some() {
+                // A cell-centred sample, the default, sits half a step in.
+                let centers: Vec<&str> = get(&["centers", "centerings"])
+                    .map(|c| c.split_ascii_whitespace().collect())
+                    .unwrap_or_default();
+                let origin: Vec<f64> = mins
+                    .iter()
+                    .zip(geometry.spacing())
+                    .enumerate()
+                    .map(|(a, (&min, step))| match centers.get(a) {
+                        _ if !min.is_finite() => 0.0,
+                        Some(&"node") => min,
+                        _ => min + step / 2.0,
+                    })
+                    .collect();
+                geometry = geometry.with_origin(&origin)?;
+            } else if bounds(&["axis maxs", "axismaxs"])?.is_some() {
+                return Err(Error::unsupported(
+                    "NRRD axis mins and maxs without spacings",
+                ));
+            }
+        }
     }
 
     if get(&["line skip", "lineskip", "byte skip", "byteskip"]).is_some_and(|v| v != "0") {

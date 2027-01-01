@@ -218,6 +218,19 @@ fn evaluate(data: &Pyramid, transform: &Transform, metric: Metric) -> Result<(f6
             "the images do not overlap enough; try initializing by centres",
         ));
     }
+    // A single NaN would otherwise stop the optimizer where it started, and
+    // pass the starting transform off as the answer.
+    if !sums
+        .iter()
+        .chain(&dm)
+        .chain(&dfm)
+        .chain(&dmm)
+        .all(|v| v.is_finite())
+    {
+        return Err(Error::invalid(
+            "similarity is not a finite number: do the images hold NaN or infinite values?",
+        ));
+    }
     let total = count as f64;
     let [sf, sm, sff, smm, sfm, squares] = sums;
     Ok(match metric {
@@ -302,7 +315,8 @@ fn optimize(data: &Pyramid, transform: &mut Transform, options: &Options) -> Res
 /// # Errors
 ///
 /// If the images differ in dimension, are smaller than two pixels, do not
-/// overlap, or the options are unusable.
+/// overlap, hold values that are not finite where they are compared, or the
+/// options are unusable.
 pub fn register<T: Pixel, U: Pixel>(
     fixed: &Image<T>,
     moving: &Image<U>,

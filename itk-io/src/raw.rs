@@ -1,8 +1,10 @@
 //! Pixel payloads shared by the formats, and guards against hostile input.
 
+use std::ffi::OsStr;
 use std::fs::File;
-use std::io::{BufRead, Read, Write};
+use std::io::{BufRead, ErrorKind, Read, Write};
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use flate2::read::{MultiGzDecoder, ZlibDecoder};
 use itk_core::{AnyImage, Error, Geometry, Image, Pixel, PixelType, Result, with_image};
@@ -127,14 +129,12 @@ pub fn write_atomically(
     path: &Path,
     contents: impl FnOnce(&mut std::io::BufWriter<File>) -> Result<()>,
 ) -> Result<()> {
-    let mut name = path
+    let name = path
         .file_name()
-        .ok_or_else(|| Error::invalid(format!("{} is not a file name", path.display())))?
-        .to_os_string();
-    name.push(format!(".{}.partial", std::process::id()));
-    let temporary = path.with_file_name(name);
+        .ok_or_else(|| Error::invalid(format!("{} is not a file name", path.display())))?;
+    let (temporary, file) = new_neighbour(path, name)?;
     let result = (|| {
-        let mut writer = std::io::BufWriter::new(File::create(&temporary)?);
+        let mut writer = std::io::BufWriter::new(file);
         contents(&mut writer)?;
         writer.flush()?;
         drop(writer);
@@ -146,6 +146,25 @@ pub fn write_atomically(
         let _ = std::fs::remove_file(&temporary);
     }
     result
+}
+
+/// Creates a file beside `path` that did not exist before, so that nothing
+/// already there is written to: not another writer's file, nor the target of a
+/// link.
+fn new_neighbour(path: &Path, name: &OsStr) -> Result<(PathBuf, File)> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let mut attempts = 0;
+    loop {
+        let mut temporary = name.to_os_string();
+        let serial = NEXT.fetch_add(1, Ordering::Relaxed);
+        temporary.push(format!(".{}.{serial}.partial", std::process::id()));
+        let temporary = path.with_file_name(temporary);
+        match File::create_new(&temporary) {
+            Ok(file) => return Ok((temporary, file)),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists && attempts < 1000 => attempts += 1,
+            Err(e) => return Err(e.into()),
+        }
+    }
 }
 
 /// Parses a fixed number of numbers separated by white space.

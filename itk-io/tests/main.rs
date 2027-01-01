@@ -246,6 +246,67 @@ fn nrrd_ascii_and_ras_are_read() {
     assert_eq!(image.geometry().direction_at(0, 0), -1.0);
 }
 
+/// A 2x2x1 NRRD of bytes with the given further header lines.
+fn small_nrrd(scratch: &Scratch, fields: &str) -> itk_core::Result<AnyImage> {
+    let path = scratch.file("small.nrrd");
+    let header = "NRRD0004\ntype: uchar\ndimension: 3\nsizes: 2 2 1\nencoding: raw\n";
+    std::fs::write(&path, format!("{header}{fields}\n\n\x01\x02\x03\x04")).unwrap();
+    read(&path)
+}
+
+#[test]
+fn nrrd_axis_mins_place_an_image_without_space_directions() {
+    let scratch = Scratch::new("mins");
+    let origin = |fields: &str| {
+        let image = small_nrrd(&scratch, fields).unwrap();
+        image.geometry().origin().to_vec()
+    };
+    // The same positions as ITK 5.4.8 reports.
+    let spaced = "spacings: 2 3 4\naxis mins: 10 20 30";
+    assert_eq!(origin(spaced), [11.0, 21.5, 32.0]);
+    assert_eq!(
+        origin(&format!("{spaced}\ncenters: node node node")),
+        [10.0, 20.0, 30.0]
+    );
+    assert_eq!(origin("spacings: 2 3 4\naxismins: nan nan nan"), [0.0; 3]);
+    assert_eq!(origin("axis mins: 10 20 30"), [0.0; 3]);
+}
+
+#[test]
+fn nrrd_headers_that_cannot_be_placed_exactly_are_refused() {
+    let scratch = Scratch::new("unplaced");
+    for fields in [
+        "space: LPS\nspacings: 2 3 4",
+        "space dimension: 3\nspacings: 2 3 4",
+        "spacings: 2 3 4\nspace origin: (1,2,3)",
+        "axis mins: 0 0 0\naxis maxs: 4 6 4",
+        "kinds: vector domain domain",
+        "kinds: RGB-color domain domain",
+    ] {
+        assert!(small_nrrd(&scratch, fields).is_err(), "{fields}");
+    }
+    assert!(small_nrrd(&scratch, "kinds: domain space time").is_ok());
+}
+
+#[test]
+fn nifti_times_are_read_as_seconds() {
+    let scratch = Scratch::new("time");
+    let path = scratch.file("a.nii");
+    let geometry = Geometry::new(&[2, 2, 2, 2])
+        .unwrap()
+        .with_spacing(&[1.0, 1.0, 1.0, 500.0])
+        .unwrap()
+        .with_origin(&[0.0, 0.0, 0.0, 250.0])
+        .unwrap();
+    write(&path, &Image::filled(geometry, 1u8).unwrap().into()).unwrap();
+    let mut bytes = std::fs::read(&path).unwrap();
+    bytes[123] = 2 | 16; // millimetres and milliseconds
+    std::fs::write(&path, bytes).unwrap();
+    let back = read(&path).unwrap();
+    assert_eq!(back.geometry().spacing(), [1.0, 1.0, 1.0, 0.5]);
+    assert_eq!(back.geometry().origin(), [0.0, 0.0, 0.0, 0.25]);
+}
+
 #[test]
 fn itk_transform_files_round_trip() {
     let scratch = Scratch::new("tfm");
