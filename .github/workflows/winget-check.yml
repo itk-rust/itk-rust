@@ -29,7 +29,6 @@ jobs:
           bin/winget-manifest release winget
           # Submit and test LF files, whatever the checkout did to the script.
           sed -i 's/\r$//' winget/*.yaml
-          head -n 2 winget/itk-rust.itk.yaml | od -c | head -12
       - name: Validate, install, and run
         shell: pwsh
         run: |
@@ -48,4 +47,6 @@ jobs:
           itk --version
           itk fake sphere sphere.nrrd
           itk info sphere.nrrd
-          winget uninstall --manifest winget --disable-interactivity
+          winget uninstall --manifest winget --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Write-Output "uninstalled"
