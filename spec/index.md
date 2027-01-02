@@ -27,7 +27,8 @@
 
 ## Formats
 
-- NIfTI-1 single file. `sform` is used if its code is positive, else `qform`,
+- NIfTI-1, single file or `.hdr`/`.img` pair; Analyze 7.5 (no magic) is
+  refused, as it records no usable orientation. `sform` is used if its code is positive, else `qform`,
   else spacing alone, with the index axes taken as RAS. RAS is converted to
   LPS. Metres and micrometres become millimetres; milliseconds and microseconds
   become seconds. `scl_slope`/`scl_inter` are applied when the slope is not
@@ -48,12 +49,32 @@
   as it is, so a line with neither separator is ignored, unless it is the name
   of a field that is read followed by nothing but numbers or booleans, which is
   an error.
-- ITK transform text: one affine, translation, identity, `Euler2D`,
-  `Euler3D`, or `VersorRigid3D` transform is read; affine is written.
+- ITK transform text: the plain reader takes one linear transform of any
+  matrix family and writes affine. `registration_transform_file` reads and
+  writes linear, cubic B-spline, displacement field, and composite transforms.
+  A versor longer than one is refused (ITK shortens it).
 - PNG: 2D grayscale, 8 or 16 bit. Spacing is read from and written to the
   `sCAL` chunk, whose numbers are taken as millimetres, as ITK does. Origin and
   direction are not stored. A file too small to hold the pixels its header
   declares is refused before they are allocated.
+- NRRD is written as `.nrrd`, or `.nhdr` with its data file.
+- Legacy VTK (structured points), MRC, GIPL, BMP (gray, 2D), Bio-Rad, and
+  Stimulate are read as ITK reads them, and written so that ITK reads them back.
+- Those formats record no direction: writing an oblique or mirrored image to
+  them is an error (ITK drops the direction). BMP records no geometry at all.
+- A negative spacing in VTK, GIPL, Stimulate, or Bio-Rad reverses the axis.
+- A VTK image of one slice is 2D, unless the slice is placed or spaced in z.
+  MRC and GIPL keep it 3D, as ITK does.
+- Where ITK would misplace or misread pixels, the file is refused: MRC
+  `nxstart` or axis order, Bio-Rad axis notes, short pixel data. Stimulate
+  `LWORD` is read as 32 bit (ITK reads 16).
+- Stimulate's `stimFileName` may carry the directory it was written to (ITK
+  does this); only the name is used when it is the header's own with `.sdt`.
+- A series is a stack of 2D or one-slice files, evenly spaced along their third
+  axis. It is written as one-slice files that keep their place.
+- `formats::transforms` reads and writes files of any number of ITK transforms,
+  text (`.tfm`, `.txt`) or MATLAB level 4 (`.mat`), up to 64 MiB, as
+  parameters are data rather than header.
 
 ## DICOM
 
@@ -100,8 +121,8 @@
 - Morphology refuses a radius above 64.
 - Registration fails if the similarity is not a finite number, rather than
   return the transform it started with.
-- The median and binary morphology use all available processors. Their results
-  do not depend on how many.
+- The median, morphology, and many other filters use all available processors.
+  Their results do not depend on how many.
 - Neighbourhoods repeat the edge pixel past the border. The gradient is the
   exception: its differences are one-sided at the border.
 - Binary closing adds a background margin of the radius first, so objects near
@@ -115,8 +136,37 @@
   Class means come from the pixel values, not from bin centres. Of equally good
   splits, the lowest is taken.
 - Shrinking an integer image rounds a half upwards, as ITK does.
-- Connected components are labelled from largest to smallest.
+- `connected_components` labels from largest to smallest. `connected_component`
+  numbers objects in the order they appear, as ITK does.
+- Grayscale morphology ignores pixels outside the image.
+- `histogram_threshold` gives pixels at or below the threshold the inside value,
+  as ITK does: the opposite of `otsu`.
 - Rigid 3D rotation composes as `Rz * Rx * Ry`, about the fixed image centre.
+
+## Registration
+
+The items named after ITK's v4 registration framework follow ITK, and are
+checked against it by `interop/registration.py`. `register` is the older,
+compact routine and does not.
+
+- A transform maps fixed (virtual) points to moving points. Parameters and
+  fixed parameters are in ITK's order.
+- A metric's derivative is the direction of descent, the negated gradient.
+- Values of images other than `f64` are held in single precision where ITK
+  does so.
+- `LbfgsOptimizer`, `AmoebaOptimizer`, `PowellOptimizer`, and
+  `OnePlusOneEvolutionaryOptimizer` implement the published methods: they reach
+  ITK's minima by other steps.
+- Sampled metrics draw other points than ITK does.
+
+## Ported filters
+
+Items named after ITK classes follow ITK, and are compared with it by the
+scripts in `interop/`. Where they differ, the item's documentation says how.
+The common differences: integer results round where ITK truncates; an image has
+scalar pixels, so colour and vector results are one image per component; input
+that would give a meaningless result is refused. [coverage.md](coverage.md)
+lists what is ported.
 
 ## Synthetic data
 

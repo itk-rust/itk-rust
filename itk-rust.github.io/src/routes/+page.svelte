@@ -32,7 +32,7 @@ itk filter gaussian head.nii.gz smooth.nrrd --sigma 1`;
       <a class="call" href="/docs/quickstart/">Quick start</a>
       <a href={REPO}>Source on GitHub</a>
     </p>
-    <p class="release">Version 0.1.1. <a href="/docs/install/">Install options</a></p>
+    <p class="release">Version 0.2.0. <a href="/docs/install/">Install options</a></p>
   </section>
 
   <section>
@@ -43,12 +43,22 @@ itk filter gaussian head.nii.gz smooth.nrrd --sigma 1`;
   <section>
     <h2>What it does</h2>
     <ul>
-      <li>NIfTI, NRRD, MetaImage, and PNG in and out; DICOM series in.</li>
-      <li>Smoothing, gradients, windowing, resampling, and cropping that respect physical space.</li>
-      <li>Otsu, region growing, connected components, morphology, Dice.</li>
-      <li>Translation, rigid, and affine registration, with ITK transform files.</li>
+      <li>NIfTI, NRRD, MetaImage, PNG, VTK, MRC, and more in and out; DICOM series in.</li>
+      <li>Smoothing, edges, diffusion, pixel math, resampling, and cropping that respect physical space.</li>
+      <li>Thresholds, morphology, region growing, watershed, distance maps, label statistics, Dice.</li>
+      <li>Registration with mutual information, many transforms, and ITK transform files.</li>
       <li>Synthetic phantoms, so examples and tests need no patient data.</li>
     </ul>
+  </section>
+
+  <section>
+    <h2>How much of ITK</h2>
+    <p>
+      Part of it. Of the 1026 classes in ITK's Python package, 299 are ported, 60 partly, and 500 are
+      still to do; the rest have no meaning in Rust. See the
+      <a href={REPO + '/blob/main/spec/coverage.md'}>coverage table</a>. The <code>itk</code> command reaches
+      only some of the libraries.
+    </p>
   </section>
 
   <section>

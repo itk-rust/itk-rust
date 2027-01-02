@@ -28,7 +28,7 @@ io::write("smooth.nrrd", &smooth.into())?;`
   },
   {
     slug: 'itk-core',
-    summary: 'Images with physical geometry, pixel types, interpolation, and linear transforms.',
+    summary: 'Images with physical geometry, pixel types, interpolators, and transforms.',
     itk: 'itk::Image, InterpolateImageFunction, Euler and affine transforms.',
     features: [
       '1 to 4 axes; u8, i8, u16, i16, u32, i32, f32, f64',
@@ -43,12 +43,13 @@ assert_eq!(image.get(&[1, 2]), Some(21));`
   },
   {
     slug: 'itk-io',
-    summary: 'Read and write NIfTI, NRRD, MetaImage, PNG, and ITK transform files.',
+    summary: 'Read and write NIfTI, NRRD, MetaImage, PNG, VTK, MRC, GIPL, and ITK transform files.',
     itk: 'ImageFileReader, ImageFileWriter, TransformFileReader.',
     features: [
       'NIfTI-1 (.nii, .nii.gz) with RAS to LPS conversion',
       'NRRD and MetaImage, compressed or not',
-      '2D grayscale PNG, 8 and 16 bit'
+      '2D grayscale PNG, 8 and 16 bit',
+      'Legacy VTK, MRC, GIPL, BMP, Bio-Rad, Stimulate, and image series'
     ],
     example: `let image = itk_io::read("head.nii.gz")?;
 itk_io::write("head.mha", &image)?;`
@@ -66,33 +67,35 @@ itk_io::write("head.mha", &image)?;`
   },
   {
     slug: 'itk-filter',
-    summary: 'Intensity, smoothing, gradient, geometry, resampling, and statistics filters.',
+    summary: 'Pixel math, smoothing, derivatives, diffusion, grids, resampling, and statistics.',
     itk: 'The Filtering module group.',
     features: [
       'Rescale, window, threshold, arithmetic, mask',
       'Gaussian (sigma in millimetres), mean, median, gradient, Laplacian',
-      'Crop, pad, flip, shrink, slice, projection, resample'
+      'Crop, pad, flip, shrink, slice, projection, resample, tile, warp',
+      'Recursive Gaussian, Canny, Hessian measures, anisotropic diffusion'
     ],
     example: `let windowed = itk_filter::intensity_window(&image, 40.0, 80.0, 0u8, 255u8)?;`
   },
   {
     slug: 'itk-segmentation',
-    summary: 'Thresholding, connected components, region growing, morphology, overlap.',
+    summary: 'Thresholds, morphology, region growing, watershed, distances, labels, and FFT.',
     itk: 'OtsuThreshold, ConnectedComponent, ConnectedThreshold, binary morphology.',
     features: [
       'Labels ordered from largest object to smallest',
       'Erode, dilate, open, close, fill holes',
-      'Dice and Jaccard for each label'
+      'Dice and Jaccard for each label',
+      'Grayscale morphology, distance maps, label statistics, deconvolution'
     ],
     example: `let (mask, _threshold) = itk_segmentation::otsu(&image, 256)?;
 let parts = itk_segmentation::connected_components(&mask, Default::default())?;`
   },
   {
     slug: 'itk-registration',
-    summary: 'Translation, rigid, and affine registration across a resolution pyramid.',
+    summary: 'Registration across resolution levels, with mutual information.',
     itk: 'The version 4 registration framework, much reduced.',
     features: [
-      'Mean squares and normalized correlation metrics',
+      'Mean squares, correlation, and Mattes mutual information metrics',
       'Regular-step gradient descent, steps in millimetres',
       'Writes ITK .tfm files through itk-io'
     ],

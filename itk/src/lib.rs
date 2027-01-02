@@ -24,7 +24,7 @@
 //! command. As a library, turn it off and choose:
 //!
 //! ```toml
-//! itk = { version = "0.1", default-features = false, features = ["io", "filter"] }
+//! itk = { version = "0.2", default-features = false, features = ["io", "filter"] }
 //! ```
 
 #![forbid(unsafe_code)]

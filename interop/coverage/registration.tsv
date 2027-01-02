@@ -1,0 +1,233 @@
+IdentityTransform	done	itk_core::registration_transform::MatrixTransformKind::Identity	
+TranslationTransform	done	itk_core::registration_transform::MatrixTransformKind::Translation	
+ScaleTransform	done	itk_core::registration_transform::MatrixTransformKind::Scale	
+ScaleLogarithmicTransform	done	itk_core::registration_transform::MatrixTransformKind::ScaleLogarithmic	Jacobian is the true derivative; ITK 5.4.8 differs in some columns
+Euler2DTransform	done	itk_core::registration_transform::MatrixTransformKind::Euler2D	
+CenteredRigid2DTransform	done	itk_core::registration_transform::MatrixTransformKind::CenteredRigid2D	
+Similarity2DTransform	done	itk_core::registration_transform::MatrixTransformKind::Similarity2D	
+CenteredSimilarity2DTransform	done	itk_core::registration_transform::MatrixTransformKind::CenteredSimilarity2D	
+Euler3DTransform	done	itk_core::registration_transform::MatrixTransformKind::Euler3D	
+CenteredEuler3DTransform	done	itk_core::registration_transform::MatrixTransformKind::CenteredEuler3D	Jacobian is the true derivative; ITK 5.4.8 differs in some columns
+VersorTransform	done	itk_core::registration_transform::MatrixTransformKind::Versor	
+VersorRigid3DTransform	done	itk_core::registration_transform::MatrixTransformKind::VersorRigid3D	
+QuaternionRigidTransform	done	itk_core::registration_transform::MatrixTransformKind::QuaternionRigid	
+Similarity3DTransform	done	itk_core::registration_transform::MatrixTransformKind::Similarity3D	
+ScaleVersor3DTransform	done	itk_core::registration_transform::MatrixTransformKind::ScaleVersor3D	
+ScaleSkewVersor3DTransform	done	itk_core::registration_transform::MatrixTransformKind::ScaleSkewVersor3D	
+ComposeScaleSkewVersor3DTransform	done	itk_core::registration_transform::MatrixTransformKind::ComposeScaleSkewVersor3D	Jacobian is the true derivative; ITK 5.4.8 differs in some columns
+AffineTransform	done	itk_core::registration_transform::MatrixTransformKind::Affine	
+CenteredAffineTransform	done	itk_core::registration_transform::MatrixTransformKind::CenteredAffine	Jacobian is the true derivative; ITK 5.4.8 differs in some columns
+BSplineTransform	done	itk_core::registration_transform::BSplineTransform	cubic only
+DisplacementFieldTransform	done	itk_core::registration_transform::DisplacementFieldTransform	double precision; no inverse field
+CompositeTransform	done	itk_core::registration_transform::CompositeTransform	all members are optimized; no nesting in files
+Transform	partial	itk_core::registration_transform::ParametricTransform	no vector/tensor transforming, no inverses
+MatrixOffsetTransformBase	done	itk_core::registration_transform::MatrixTransform	
+Rigid2DTransform	partial	itk_io::registration_transform_file	read from files as Euler2D
+Rigid3DTransform	todo	not ported	
+FixedCenterOfRotationAffineTransform	todo	not ported	
+ScalableAffineTransform	todo	not ported	
+AzimuthElevationToCartesianTransform	todo	not ported	
+Rigid3DPerspectiveTransform	todo	not ported	
+BSplineDeformableTransform	todo	not ported	
+BSplineBaseTransform	todo	not ported	
+BSplineTransformParametersAdaptor	todo	not ported	
+TransformParametersAdaptorBase	todo	not ported	
+KernelTransform	todo	not ported	
+ThinPlateSplineKernelTransform	todo	not ported	
+ThinPlateR2LogRSplineKernelTransform	todo	not ported	
+VolumeSplineKernelTransform	todo	not ported	
+ElasticBodySplineKernelTransform	todo	not ported	
+ElasticBodyReciprocalSplineKernelTransform	todo	not ported	
+MultiTransform	done	itk_core::registration_transform::CompositeTransform	
+TransformGeometryImageFilter	todo	not ported	
+TransformBaseTemplate	skip	plumbing	
+TransformFactory	skip	plumbing	
+TransformFactoryBase	skip	plumbing	
+NearestNeighborInterpolateImageFunction	done	itk_core::registration_interpolate::Interpolator::NearestNeighbor	
+LinearInterpolateImageFunction	done	itk_core::registration_interpolate::Interpolator::Linear	
+BSplineInterpolateImageFunction	done	itk_core::registration_interpolate::Interpolator::BSpline	orders 0-5; double coefficients
+BSplineDecompositionImageFilter	partial	itk_core::registration_interpolate::Interpolator::BSpline	done inside prepare; no public filter
+WindowedSincInterpolateImageFunction	partial	itk_core::registration_interpolate::Interpolator::WindowedSinc	Hamming, Cosine, Welch, Lanczos; no Blackman (not wrapped in ITK Python to compare)
+GaussianInterpolateImageFunction	done	itk_core::registration_interpolate::Interpolator::Gaussian	no derivative
+LabelImageGaussianInterpolateImageFunction	done	itk_core::registration_interpolate::Interpolator::LabelGaussian	
+InterpolateImageFunction	skip	the Interpolator enum	
+ImageFunction	skip	the Interpolator enum	
+CentralDifferenceImageFunction	partial	inside itk_registration::ImageToImageMetric	the moving gradient; no public item
+BSplineResampleImageFunction	todo	not ported	
+BinaryThresholdImageFunction	todo	not ported	
+CovarianceImageFunction	todo	not ported	
+GaussianBlurImageFunction	todo	not ported	
+GaussianDerivativeImageFunction	todo	not ported	
+MahalanobisDistanceThresholdImageFunction	todo	not ported	
+MeanImageFunction	todo	not ported	
+MedianImageFunction	todo	not ported	
+NeighborhoodBinaryThresholdImageFunction	todo	not ported	
+NeighborhoodOperatorImageFunction	todo	not ported	
+RayCastInterpolateImageFunction	todo	not ported	
+ScatterMatrixImageFunction	todo	not ported	
+SumOfSquaresImageFunction	todo	not ported	
+VarianceImageFunction	todo	not ported	
+VectorInterpolateImageFunction	todo	not ported	
+VectorLinearInterpolateImageFunction	todo	not ported	
+VectorNearestNeighborInterpolateImageFunction	todo	not ported	
+VectorMeanImageFunction	todo	not ported	
+ExtrapolateImageFunction	todo	not ported	
+NearestNeighborExtrapolateImageFunction	todo	not ported	
+ImageToImageMetricv4	partial	itk_registration::ImageToImageMetric	no sampled-point transforms, no fixed gradient
+MeanSquaresImageToImageMetricv4	done	itk_registration::MetricKind::MeanSquares	
+CorrelationImageToImageMetricv4	done	itk_registration::MetricKind::Correlation	
+MattesMutualInformationImageToImageMetricv4	done	itk_registration::MetricKind::MattesMutualInformation	
+ANTSNeighborhoodCorrelationImageToImageMetricv4	done	itk_registration::MetricKind::NeighborhoodCorrelation	no sampling
+JointHistogramMutualInformationImageToImageMetricv4	todo	not ported	
+DemonsImageToImageMetricv4	todo	not ported	
+ObjectToObjectMultiMetricv4	todo	not ported	
+EuclideanDistancePointSetToPointSetMetricv4	skip	needs point sets or meshes	
+ExpectationBasedPointSetToPointSetMetricv4	skip	needs point sets or meshes	
+JensenHavrdaCharvatTsallisPointSetToPointSetMetricv4	skip	needs point sets or meshes	
+LabeledPointSetToPointSetMetricv4	skip	needs point sets or meshes	
+PointSetToPointSetMetricv4	skip	needs point sets or meshes	
+RegistrationParameterScalesFromPhysicalShift	done	itk_registration::ScalesEstimator::PhysicalShift	transforms with many parameters sample other points
+RegistrationParameterScalesFromIndexShift	done	itk_registration::ScalesEstimator::IndexShift	
+RegistrationParameterScalesFromJacobian	done	itk_registration::ScalesEstimator::Jacobian	
+RegistrationParameterScalesEstimator	skip	the ScalesEstimator enum	
+RegistrationParameterScalesFromShiftBase	skip	the ScalesEstimator enum	
+ObjectToObjectMetric	skip	itk_registration::Objective	
+ObjectToObjectMetricBaseTemplate	skip	itk_registration::Objective	
+ImageRegistrationMethodv4	partial	itk_registration::ImageRegistrationMethod	one image pair; optimizes the whole transform; no streaming of levels, observers, or per-level optimizer weights
+SyNImageRegistrationMethod	todo	not ported	
+BSplineSyNImageRegistrationMethod	todo	not ported	
+TimeVaryingVelocityFieldImageRegistrationMethodv4	todo	not ported	
+TimeVaryingBSplineVelocityFieldImageRegistrationMethod	todo	not ported	
+GradientDescentOptimizerv4	done	itk_registration::GradientDescentOptimizer	no ReturnBestParametersAndValue, no weights
+GradientDescentLineSearchOptimizerv4Template	done	itk_registration::LineSearch	
+ConjugateGradientLineSearchOptimizerv4Template	done	itk_registration::LineSearch	
+RegularStepGradientDescentOptimizerv4	done	itk_registration::RegularStepGradientDescentOptimizer	
+ExhaustiveOptimizerv4	done	itk_registration::ExhaustiveOptimizer	leaves the objective at the minimum
+AmoebaOptimizerv4	partial	itk_registration::AmoebaOptimizer	same minima, other iterates
+LBFGSOptimizerv4	partial	itk_registration::LbfgsOptimizer	same minima, other iterates
+LBFGS2Optimizerv4Template	partial	itk_registration::LbfgsOptimizer	same minima, other iterates
+PowellOptimizerv4	partial	itk_registration::PowellOptimizer	same minima, other iterates
+OnePlusOneEvolutionaryOptimizerv4	partial	itk_registration::OnePlusOneEvolutionaryOptimizer	same minima, other random numbers
+LBFGSBOptimizerv4	todo	not ported	
+MultiStartOptimizerv4Template	todo	not ported	
+MultiGradientOptimizerv4Template	todo	not ported	
+QuasiNewtonOptimizerv4	todo	not ported	
+ObjectToObjectOptimizerBaseTemplate	skip	the Objective trait	
+GradientDescentOptimizerBasev4Template	skip	the Objective trait	
+OptimizerParameterScalesEstimatorTemplate	skip	the Objective trait	
+LBFGSOptimizerBasev4	skip	the Objective trait	
+WindowConvergenceMonitoringFunction	done	inside the gradient optimizers	private
+AmoebaOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+CumulativeGaussianOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+ExhaustiveOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+GradientDescentOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+LBFGSOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+LBFGSBOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+OnePlusOneEvolutionaryOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+PowellOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+RegularStepGradientDescentOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+SPSAOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+ConjugateGradientOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+LevenbergMarquardtOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+ParticleSwarmOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+FRPROptimizer	skip	ITKOptimizers (v3); use the v4 items	
+VersorTransformOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+VersorRigid3DTransformOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+RegularStepGradientDescentBaseOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+ImageRegistrationMethod	skip	v3 framework; use the v4 items	
+MultiResolutionImageRegistrationMethod	skip	v3 framework; use the v4 items	
+ImageToImageMetric	skip	v3 framework; use the v4 items	
+MeanSquaresImageToImageMetric	skip	v3 framework; use the v4 items	
+NormalizedCorrelationImageToImageMetric	skip	v3 framework; use the v4 items	
+MattesMutualInformationImageToImageMetric	skip	v3 framework; use the v4 items	
+MutualInformationImageToImageMetric	todo	not ported	
+MutualInformationHistogramImageToImageMetric	todo	not ported	
+NormalizedMutualInformationHistogramImageToImageMetric	todo	not ported	
+MeanReciprocalSquareDifferenceImageToImageMetric	todo	not ported	
+MatchCardinalityImageToImageMetric	todo	not ported	
+GradientDifferenceImageToImageMetric	todo	not ported	
+KappaStatisticImageToImageMetric	todo	not ported	
+KullbackLeiblerCompareHistogramImageToImageMetric	todo	not ported	
+CenteredTransformInitializer	todo	not ported	
+CenteredVersorTransformInitializer	todo	not ported	
+LandmarkBasedTransformInitializer	todo	not ported	
+BSplineTransformInitializer	todo	not ported	
+BlockMatchingImageFilter	todo	not ported	
+PDEDeformableRegistrationFunction	todo	not ported	
+RecursiveMultiResolutionPyramidImageFilter	todo	ImageRegistrationMethod smooths and shrinks itself	
+MultiResolutionPyramidImageFilter	todo	ImageRegistrationMethod smooths and shrinks itself	
+DemonsRegistrationFilter	todo	not ported	
+SymmetricForcesDemonsRegistrationFilter	todo	not ported	
+FastSymmetricForcesDemonsRegistrationFilter	todo	not ported	
+DiffeomorphicDemonsRegistrationFilter	todo	not ported	
+MultiResolutionPDEDeformableRegistration	todo	not ported	
+LevelSetMotionRegistrationFilter	todo	not ported	
+CurvatureRegistrationFilter	todo	not ported	
+PDEDeformableRegistrationFilter	todo	not ported	
+TransformToDisplacementFieldFilter	todo	not ported	
+DisplacementFieldJacobianDeterminantFilter	todo	not ported	
+ExponentialDisplacementFieldImageFilter	todo	not ported	
+ComposeDisplacementFieldsImageFilter	todo	not ported	
+InvertDisplacementFieldImageFilter	todo	not ported	
+IterativeInverseDisplacementFieldImageFilter	todo	not ported	
+InverseDisplacementFieldImageFilter	todo	not ported	
+BSplineScatteredDataPointSetToImageFilter	todo	not ported	
+DisplacementFieldToBSplineImageFilter	todo	not ported	
+LandmarkDisplacementFieldSource	todo	not ported	
+TimeVaryingVelocityFieldIntegrationImageFilter	todo	not ported	
+WarpImageFilter	todo	not ported	
+ConstantVelocityFieldTransform	todo	not ported	
+VelocityFieldTransform	todo	not ported	
+GaussianExponentialDiffeomorphicTransform	todo	not ported	
+GaussianSmoothingOnUpdateDisplacementFieldTransform	todo	not ported	
+GaussianSmoothingOnUpdateTimeVaryingVelocityFieldTransform	todo	not ported	
+TimeVaryingVelocityFieldTransform	todo	not ported	
+TimeVaryingBSplineVelocityFieldTransform	todo	not ported	
+BSplineExponentialDiffeomorphicTransform	todo	not ported	
+BSplineSmoothingOnUpdateDisplacementFieldTransform	todo	not ported	
+TransformFileReader	done	itk_io::registration_transform_file	text format only; no HDF5 or MATLAB
+TransformFileWriter	done	itk_io::registration_transform_file	text format only; no HDF5 or MATLAB
+Function::CosineWindowFunction	done	itk_core::registration_interpolate::SincWindow	
+Function::HammingWindowFunction	done	itk_core::registration_interpolate::SincWindow	
+Function::LanczosWindowFunction	done	itk_core::registration_interpolate::SincWindow	
+Function::WelchWindowFunction	done	itk_core::registration_interpolate::SincWindow	
+PointSetToPointSetMetric	skip	needs point sets or meshes	
+PointSetToPointSetRegistrationMethod	skip	needs point sets or meshes	
+PointsLocator	skip	needs point sets or meshes	
+PointSetToPointSetMetricWithIndexv4	skip	needs point sets or meshes	
+DataObjectDecorator	skip	plumbing or a Rust enum	
+ImageRegistrationMethodv4Enums	skip	plumbing or a Rust enum	
+RayCastHelperEnums	skip	plumbing or a Rust enum	
+CommandIterationUpdatev4	skip	plumbing or a Rust enum	
+TransformBaseTemplateEnums	skip	plumbing or a Rust enum	
+ObjectToObjectMetricBaseTemplateEnums	skip	plumbing or a Rust enum	
+ObjectToObjectOptimizerBaseTemplateEnums	skip	plumbing or a Rust enum	
+LBFGS2Optimizerv4Enums	skip	plumbing or a Rust enum	
+std::list	skip	plumbing or a Rust enum	
+CostFunctionTemplate	skip	itk_registration::Objective	
+SingleValuedCostFunction	skip	itk_registration::Objective	
+SingleValuedCostFunctionv4Template	skip	itk_registration::Objective	
+MultipleValuedCostFunction	skip	itk_registration::Objective	
+NonLinearOptimizer	skip	itk_registration::Objective	
+Optimizer	skip	itk_registration::Objective	
+SingleValuedNonLinearOptimizer	skip	itk_registration::Objective	
+SingleValuedNonLinearVnlOptimizer	skip	itk_registration::Objective	
+SingleValuedVnlCostFunctionAdaptor	skip	itk_registration::Objective	
+MultipleValuedNonLinearOptimizer	skip	itk_registration::Objective	
+MultipleValuedNonLinearVnlOptimizer	skip	itk_registration::Objective	
+MultipleValuedVnlCostFunctionAdaptor	skip	itk_registration::Objective	
+SingleValuedNonLinearVnlOptimizerv4	skip	itk_registration::Objective	
+LBFGSOptimizerBaseHelperv4	skip	itk_registration::Objective	
+vnl_lbfgs	skip	itk_registration::Objective	
+vnl_lbfgsb	skip	itk_registration::Objective	
+vnl_nonlinear_minimizer	skip	itk_registration::Objective	
+CumulativeGaussianCostFunction	skip	ITKOptimizers (v3); use the v4 items	
+ParticleSwarmOptimizerBase	skip	ITKOptimizers (v3); use the v4 items	
+InitializationBiasedParticleSwarmOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+QuaternionRigidTransformGradientDescentOptimizer	skip	ITKOptimizers (v3); use the v4 items	
+FRPROptimizerEnums	skip	ITKOptimizers (v3); use the v4 items	
+GradientDescentOptimizerEnums	skip	ITKOptimizers (v3); use the v4 items	
+RegularStepGradientDescentBaseOptimizerEnums	skip	ITKOptimizers (v3); use the v4 items	
+SPSAOptimizerEnums	skip	ITKOptimizers (v3); use the v4 items	
+GradientDescentOptimizerv4Template	done	itk_registration::GradientDescentOptimizer	
+QuasiNewtonOptimizerv4Template	todo	not ported	

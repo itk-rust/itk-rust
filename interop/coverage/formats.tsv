@@ -1,0 +1,69 @@
+ImageFileReader	done	itk_io::read	Format chosen by file name, not by content; returns AnyImage.
+ImageFileWriter	done	itk_io::write, write_with	Format chosen by file name.
+ImageIOBase	skip	itk_io::Format	C++ plugin base class.
+ImageIOFactory	partial	itk_io::Format::of	Chooses by extension (a directory is DICOM); does not sniff content.
+ImageIORegion	skip	-	Streaming and paste regions are pipeline plumbing.
+StreamingImageIOBase	skip	-	No streaming reads.
+ImageSeriesReader	partial	itk_io::formats::series::read	2D or one-slice files to 3D, 3D files to 4D; uneven or tilted series refused; no metadata dictionary array, no reverse-order flag.
+ImageSeriesWriter	partial	itk_io::formats::series::write	Writes one-slice 3D files that keep their place (ITK writes 2D); 2D for PNG and BMP.
+NumericSeriesFileNames	done	itk_io::formats::series::numeric_file_names	One integer conversion (d, i, u); other printf formats refused.
+RegularExpressionSeriesFileNames	todo	-	Needs a regular expression engine; no third-party crate allowed.
+ArchetypeSeriesFileNames	todo	-	
+IOCommon	skip	-	Bookkeeping helpers.
+ConvertPixelBuffer	partial	itk_core::AnyImage::cast_to	Scalar casts only; multi-component conversion refused.
+DefaultConvertPixelTraits	skip	-	C++ template traits.
+ImageFileReaderException	skip	itk_core::Error	One error type.
+ImageFileWriterException	skip	itk_core::Error	One error type.
+ImageSeriesWriterException	skip	itk_core::Error	One error type.
+VTKImageIO	done	Format::Vtk	STRUCTURED_POINTS, one scalar component, ASCII and binary; writes binary only; no vector, tensor, color, or cell data.
+VTKImageIOFactory	skip	Format::of	Factory registration.
+GiplImageIO	done	Format::Gipl	.gipl and .gipl.gz; no u32 or i32 (as ITK).
+GiplImageIOFactory	skip	Format::of	Factory registration.
+MRCImageIO	done	Format::Mrc	.mrc and .rec; modes 0, 1, 2, 6; RGB and complex modes refused; extended header skipped.
+MRCHeaderObject	partial	-	Header is parsed internally; FEI extended header is not exposed.
+MRCImageIOFactory	skip	Format::of	Factory registration.
+BMPImageIO	partial	Format::Bmp	8-bit gray only (uncompressed and RLE8); colour BMP refused as multi-component.
+BMPImageIOFactory	skip	Format::of	Factory registration.
+StimulateImageIO	done	Format::Stimulate	i8, i16, i32 (read only), f32; COMPLEX refused.
+StimulateImageIOFactory	skip	Format::of	Factory registration.
+BioRadImageIO	partial	Format::BioRad	u8 and u16; files with AXIS_ calibration notes refused; colour tables not read.
+BioRadImageIOFactory	skip	Format::of	Factory registration.
+GE4ImageIO	todo	-	Legacy read-only scanner format; no reference writer to verify against.
+GE4ImageIOFactory	skip	-	Factory registration.
+GE5ImageIO	todo	-	Legacy read-only scanner format; no reference writer to verify against.
+GE5ImageIOFactory	skip	-	Factory registration.
+GEAdwImageIO	todo	-	Legacy read-only scanner format; no reference writer to verify against.
+GEAdwImageIOFactory	skip	-	Factory registration.
+SiemensVisionImageIO	todo	-	Legacy read-only scanner format; no reference writer to verify against.
+SiemensVisionImageIOFactory	skip	-	Factory registration.
+Bruker2dseqImageIO	todo	-	Read-only; ITK shifts the origin half a voxel and has frame-group rules that need real ParaVision data to verify.
+Bruker2dseqImageIOFactory	skip	-	Factory registration.
+MetaImageIO	partial	Format::MetaImage	Existing: .mha and .mhd; no split, text, HeaderSize, or multi-component data.
+MetaImageIOFactory	skip	Format::of	Factory registration.
+MetaArrayReader	todo	-	Arrays, not images.
+MetaArrayWriter	todo	-	Arrays, not images.
+NiftiImageIO	partial	Format::Nifti, Format::NiftiPair	Single file and .hdr/.img; Analyze 7.5, NIfTI-2, and vector images refused.
+NiftiImageIOFactory	skip	Format::of	Factory registration.
+NrrdImageIO	partial	Format::Nrrd	.nrrd and .nhdr; no split data, line or byte skip, or vector axes.
+NrrdImageIOFactory	skip	Format::of	Factory registration.
+TransformFileReaderTemplate	done	itk_io::formats::transforms::read	Text and MATLAB files; returns records, with to_affine for linear classes.
+TransformFileWriterTemplate	done	itk_io::formats::transforms::write	Text and MATLAB files.
+TransformIOBaseTemplate	skip	-	C++ plugin base class.
+TransformIOFactoryTemplate	skip	-	Factory registration.
+CompositeTransformIOHelperTemplate	partial	transforms::to_affine	Composites of linear transforms; text files only.
+TxtTransformIOTemplate	done	transforms::read, write (.tfm, .txt)	
+TxtTransformIOFactory	skip	-	Factory registration.
+MatlabTransformIOTemplate	done	transforms::read, write (.mat)	Composite refused: ITK writes it without its parts and cannot read it back.
+MatlabTransformIOFactory	skip	-	Factory registration.
+HDF5TransformIOTemplate	todo	-	Needs an HDF5 implementation.
+HDF5TransformIOFactory	skip	-	Factory registration.
+MeshFileReader	todo	-	No Mesh type; see report.
+MeshFileWriter	todo	-	No Mesh type.
+MeshIOBase	skip	-	C++ plugin base class.
+VTKPolyDataMeshIO	todo	-	No Mesh type.
+BYUMeshIO	todo	-	No Mesh type.
+OBJMeshIO	todo	-	No Mesh type.
+OFFMeshIO	todo	-	No Mesh type.
+GiftiMeshIO	todo	-	No Mesh type.
+FreeSurferAsciiMeshIO	todo	-	No Mesh type.
+FreeSurferBinaryMeshIO	todo	-	No Mesh type.

@@ -1,0 +1,77 @@
+BinaryClosingByReconstructionImageFilter	done	binary_closing_by_reconstruction	compared for u8 and u16
+BinaryDilateImageFilter	done	binary_dilate	BoundaryToForeground is not settable; ITK default (off) is used
+BinaryErodeImageFilter	done	binary_erode	BoundaryToForeground is not settable; ITK default (on) is used
+BinaryMorphologicalClosingImageFilter	done	binary_morphological_closing	SafeBorder is always on (ITK default)
+BinaryMorphologicalOpeningImageFilter	done	binary_morphological_opening	
+BinaryMorphologyImageFilter	skip	base class	
+BinaryOpeningByReconstructionImageFilter	done	binary_opening_by_reconstruction	compared for u8 and u16
+BinaryPruningImageFilter	done	binary_pruning	counts non-zero neighbours; ITK sums their values (same for 0/1 images)
+BinaryThinningImageFilter	done	binary_thinning	2D only, as in ITK; returns a u8 mask
+DilateObjectMorphologyImageFilter	todo		
+ErodeObjectMorphologyImageFilter	todo		
+ObjectMorphologyImageFilter	skip	base class	
+AnchorCloseImageFilter	skip	algorithm variant of grayscale closing	same result as grayscale_morphological_closing
+AnchorDilateImageFilter	skip	algorithm variant of grayscale dilation	same result as grayscale_dilate
+AnchorErodeImageFilter	skip	algorithm variant of grayscale erosion	same result as grayscale_erode
+AnchorOpenImageFilter	skip	algorithm variant of grayscale opening	same result as grayscale_morphological_opening
+BasicDilateImageFilter	skip	algorithm variant of grayscale dilation	
+BasicErodeImageFilter	skip	algorithm variant of grayscale erosion	
+BlackTopHatImageFilter	done	black_top_hat	
+ClosingByReconstructionImageFilter	done	closing_by_reconstruction	
+DoubleThresholdImageFilter	done	double_threshold	returns a 0/1 mask
+FlatStructuringElement	partial	FlatStructuringElement::{box_, ball, ball_parametric, cross}	no annulus, polygon, image-defined or custom elements; radius at most 64; parametric ball with a zero axis differs
+GrayscaleConnectedClosingImageFilter	done	grayscale_connected_closing	
+GrayscaleConnectedOpeningImageFilter	done	grayscale_connected_opening	
+GrayscaleDilateImageFilter	done	grayscale_dilate	
+GrayscaleErodeImageFilter	done	grayscale_erode	
+GrayscaleFillholeImageFilter	done	grayscale_fillhole	
+GrayscaleFunctionDilateImageFilter	todo		non-flat structuring function
+GrayscaleFunctionErodeImageFilter	todo		non-flat structuring function
+GrayscaleGeodesicDilateImageFilter	done	grayscale_geodesic_dilate (one step); reconstruction_by_dilation (converged)	fully connected: ITK leaves the centre pixel out of one step and of its converged result, this does not
+GrayscaleGeodesicErodeImageFilter	done	grayscale_geodesic_erode (one step); reconstruction_by_erosion (converged)	fully connected: ITK leaves the centre pixel out of one step and of its converged result, this does not
+GrayscaleGrindPeakImageFilter	done	grayscale_grind_peak	
+GrayscaleMorphologicalClosingImageFilter	done	grayscale_morphological_closing	SafeBorder is always on (ITK default)
+GrayscaleMorphologicalOpeningImageFilter	done	grayscale_morphological_opening	SafeBorder is always on (ITK default)
+HConcaveImageFilter	done	h_concave	
+HConvexImageFilter	done	h_convex	
+HMaximaImageFilter	done	h_maxima	
+HMinimaImageFilter	done	h_minima	
+KernelImageFilter	skip	base class	
+MathematicalMorphologyEnums	skip	algorithm selection only	
+MorphologicalGradientImageFilter	done	morphological_gradient	saturates where ITK wraps
+MorphologyImageFilter	skip	base class	
+MovingHistogramImageFilterBase	skip	base class	
+MovingHistogramDilateImageFilter	skip	algorithm variant of grayscale dilation	
+MovingHistogramErodeImageFilter	skip	algorithm variant of grayscale erosion	
+MovingHistogramMorphologicalGradientImageFilter	skip	algorithm variant of the gradient	
+MovingHistogramMorphologyImageFilter	skip	base class	
+OpeningByReconstructionImageFilter	done	opening_by_reconstruction	
+ReconstructionByDilationImageFilter	done	reconstruction_by_dilation	
+ReconstructionByErosionImageFilter	done	reconstruction_by_erosion	
+ReconstructionImageFilter	skip	base class	
+RegionalMaximaImageFilter	done	regional_maxima	returns a 0/1 mask
+RegionalMinimaImageFilter	done	regional_minima	returns a 0/1 mask
+ValuedRegionalExtremaImageFilter	skip	base class	
+ValuedRegionalMaximaImageFilter	done	valued_regional_maxima	
+ValuedRegionalMinimaImageFilter	done	valued_regional_minima	
+VanHerkGilWermanDilateImageFilter	skip	algorithm variant of grayscale dilation	
+VanHerkGilWermanErodeImageFilter	skip	algorithm variant of grayscale erosion	
+WhiteTopHatImageFilter	done	white_top_hat	
+ConnectedComponentFunctorImageFilter	skip	base class	
+ConnectedComponentImageFilter	done	connected_component; connected_components (largest first)	binary u8 mask input
+HardConnectedComponentImageFilter	todo		
+RelabelComponentImageFilter	done	relabel_component	refuses negative labels
+ScalarConnectedComponentImageFilter	done	scalar_connected_component	labels are consecutive; ITK leaves gaps
+ThresholdMaximumConnectedComponentsImageFilter	todo		
+VectorConnectedComponentImageFilter	todo		needs vector pixels; could take separate scalar images
+ConfidenceConnectedImageFilter	done	confidence_connected	a one-pixel region has variance 0, ITK has NaN
+ConnectedThresholdImageFilter	partial	connected_threshold	existing item, not compared by interop/morphology.py
+ConnectedThresholdImageFilterEnums	skip	enumeration for the existing Connectivity	
+IsolatedConnectedImageFilter	done	isolated_connected	refuses tolerances for which ITK may not stop
+NeighborhoodConnectedImageFilter	done	neighborhood_connected	as ITK, grows from seeds that fail the test
+VectorConfidenceConnectedImageFilter	todo		needs vector pixels; could take separate scalar images
+IsolatedWatershedImageFilter	todo		depends on WatershedImageFilter
+MorphologicalWatershedFromMarkersImageFilter	done	morphological_watershed_from_markers	u32 markers
+MorphologicalWatershedImageFilter	done	morphological_watershed	u32 labels
+TobogganImageFilter	todo		
+WatershedImageFilter	todo		hierarchical watershed with merge tree

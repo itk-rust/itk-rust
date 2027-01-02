@@ -3,7 +3,7 @@
 Read, write, and process medical images in pure Rust: a set of crates and the
 `itk` command, inspired by the [Insight Toolkit (ITK)](https://itk.org).
 
-> **Status: 0.1.1.** The crates are on crates.io, so `cargo install itk` works.
+> **Status: 0.2.0.** The crates are on crates.io, so `cargo install itk` works.
 > The other package channels below are not all available yet; see
 > [INSTALL.md](INSTALL.md).
 
@@ -17,11 +17,11 @@ Read, write, and process medical images in pure Rust: a set of crates and the
 | ----- | ------------ |
 | [`itk`](itk) | The crate to add: all the libraries by feature, and the `itk` command |
 | [`itk-core`](itk-core) | Images with physical geometry, pixel types, interpolation, transforms |
-| [`itk-io`](itk-io) | NIfTI, NRRD, MetaImage, PNG, and ITK transform files |
+| [`itk-io`](itk-io) | NIfTI, NRRD, MetaImage, PNG, VTK, MRC, GIPL, BMP, Bio-Rad, Stimulate, transform files |
 | [`itk-dicom`](itk-dicom) | DICOM reading; synthetic DICOM series writing |
-| [`itk-filter`](itk-filter) | Intensity, smoothing, gradient, geometry, resampling, statistics |
-| [`itk-segmentation`](itk-segmentation) | Otsu, connected components, region growing, morphology, overlap |
-| [`itk-registration`](itk-registration) | Translation, rigid, and affine registration |
+| [`itk-filter`](itk-filter) | Pixel math, smoothing, derivatives, diffusion, grids, resampling, statistics |
+| [`itk-segmentation`](itk-segmentation) | Thresholds, morphology, region growing, watershed, distances, labels, FFT |
+| [`itk-registration`](itk-registration) | Registration, including Mattes mutual information |
 | [`itk-fake`](itk-fake) | Synthetic phantoms with ground truth |
 | [`itk-cli`](itk-cli) | The command line |
 
@@ -57,10 +57,15 @@ See [INSTALL.md](INSTALL.md).
 
 ## How it was checked
 
-Besides the tests (`cargo test`), files were cross-checked both ways against
-the reference ITK 5.4.8: geometry and pixels for NIfTI, NRRD, and MetaImage, a
-DICOM series, `.tfm` files, and the median and threshold filters. See
+Besides the tests (`cargo test`), files and filter results are compared with
+the reference ITK 5.4.8 by the scripts in [interop/](interop). See
 [spec/interoperability.md](spec/interoperability.md).
+
+## How much of ITK is here
+
+Part of it. Of the 1026 classes in ITK's Python package, 299 are ported, 60
+partly, and 500 are still to do; the rest have no meaning in Rust. See
+[spec/coverage.md](spec/coverage.md) and [tasks.md](tasks.md).
 
 ## Documents
 

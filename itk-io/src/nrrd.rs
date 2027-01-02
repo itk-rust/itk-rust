@@ -1,4 +1,4 @@
-//! NRRD (`.nrrd`, and detached `.nhdr` for reading).
+//! NRRD (`.nrrd`, and `.nhdr` with its data beside it).
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -327,12 +327,23 @@ fn read_ascii(data: Box<dyn Read>, pixel_type: PixelType, geometry: Geometry) ->
 }
 
 pub fn write(path: &Path, image: &AnyImage, options: WriteOptions) -> Result<()> {
-    if path
+    let detached = path
         .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("nhdr"))
-    {
-        return Err(Error::unsupported("writing detached .nhdr; write .nrrd"));
-    }
+        .is_some_and(|e| e.eq_ignore_ascii_case("nhdr"));
+    let data_path = path.with_extension(if options.compress { "raw.gz" } else { "raw" });
+    let data_file = if detached {
+        let name = data_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| Error::invalid("file name is not UTF-8"))?;
+        // Readers take these for a list or a pattern of several files.
+        if name.starts_with("LIST") || name.contains('%') || name.trim() != name {
+            return Err(Error::unsupported(format!("NRRD data file name {name:?}")));
+        }
+        format!("data file: {name}\n")
+    } else {
+        String::new()
+    };
     let geometry = image.geometry();
     let n = geometry.ndim();
     let type_name = match image.pixel_type() {
@@ -365,23 +376,26 @@ pub fn write(path: &Path, image: &AnyImage, options: WriteOptions) -> Result<()>
         format!("space dimension: {n}")
     };
     let header = format!(
-        "NRRD0004\ntype: {type_name}\ndimension: {n}\n{space}\nsizes: {}\nspace directions: {}\nkinds: {}\nendian: little\nencoding: {}\nspace origin: {}\n\n",
+        "NRRD0004\ntype: {type_name}\ndimension: {n}\n{space}\nsizes: {}\nspace directions: {}\nkinds: {}\nendian: little\nencoding: {}\nspace origin: {}\n{data_file}\n",
         sizes.join(" "),
         directions.join(" "),
         vec!["domain"; n].join(" "),
         if options.compress { "gzip" } else { "raw" },
         vector(geometry.origin().to_vec()),
     );
-    let payload = raw::encode(image);
-    raw::write_atomically(path, |w| {
-        w.write_all(header.as_bytes())?;
-        if options.compress {
-            let mut encoder = GzEncoder::new(w, Level::default());
-            encoder.write_all(&payload)?;
-            encoder.finish()?;
-        } else {
-            w.write_all(&payload)?;
-        }
-        Ok(())
-    })
+    let mut payload = raw::encode(image);
+    if options.compress {
+        let mut encoder = GzEncoder::new(Vec::new(), Level::default());
+        encoder.write_all(&payload)?;
+        payload = encoder.finish()?;
+    }
+    if detached {
+        raw::write_atomically(&data_path, |w| Ok(w.write_all(&payload)?))?;
+        raw::write_atomically(path, |w| Ok(w.write_all(header.as_bytes())?))
+    } else {
+        raw::write_atomically(path, |w| {
+            w.write_all(header.as_bytes())?;
+            Ok(w.write_all(&payload)?)
+        })
+    }
 }

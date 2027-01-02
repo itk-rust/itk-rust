@@ -1,7 +1,8 @@
 # itk-filter
 
-Intensity, arithmetic, smoothing, gradient, geometry, resampling, and
-statistics filters.
+Pixel math, comparison, noise, and colour maps; smoothing, derivatives, edge
+and Hessian filters, and diffusion; padding, tiling, warping, contours, and
+sources; resampling and statistics.
 
 ```sh
 cargo add itk-filter

@@ -1,4 +1,5 @@
 /target
+__pycache__/
 /dist
 .DS_Store
 itk-rust.github.io/node_modules

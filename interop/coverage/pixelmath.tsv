@@ -1,0 +1,106 @@
+AbsImageFilter	done	itk_filter::abs	Integer results round and saturate; ITK truncates or wraps
+AcosImageFilter	done	itk_filter::acos	Integer results round and saturate; ITK truncates or wraps
+AddImageFilter	done	itk_filter::add	Saturates; ITK wraps. Same-typed inputs only
+AndImageFilter	done	itk_filter::and	Integer pixel types
+AsinImageFilter	done	itk_filter::asin	Integer results round and saturate; ITK truncates or wraps
+Atan2ImageFilter	done	itk_filter::atan2	Integer results round and saturate; ITK truncates or wraps
+AtanImageFilter	done	itk_filter::atan	Integer results round and saturate; ITK truncates or wraps
+BinaryMagnitudeImageFilter	done	itk_filter::binary_magnitude	Integer results round and saturate; ITK truncates or wraps
+BoundedReciprocalImageFilter	done	itk_filter::bounded_reciprocal	Integer results round and saturate; ITK truncates or wraps
+ClampImageFilter	done	itk_filter::clamp and itk_core::Image::cast	clamp keeps the type; cast converts with rounding and saturation
+ComplexToImaginaryImageFilter	skip	no complex pixel type	Complex data is two scalar images; nothing to compute
+ComplexToModulusImageFilter	done	itk_filter::binary_magnitude	Real and imaginary parts as separate images
+ComplexToPhaseImageFilter	done	itk_filter::atan2	atan2(imaginary, real)
+ComplexToRealImageFilter	skip	no complex pixel type	Complex data is two scalar images; nothing to compute
+ConstrainedValueAdditionImageFilter	done	itk_filter::constrained_value_addition	
+ConstrainedValueDifferenceImageFilter	done	itk_filter::constrained_value_difference	
+CosImageFilter	done	itk_filter::cos	Integer results round and saturate; ITK truncates or wraps
+DivideImageFilter	done	itk_filter::divide	Same-typed inputs and output; divide_real for a floating point quotient
+DivideFloorImageFilter	todo	not in ITK Python, so unverified	
+DivideRealImageFilter	todo	not in ITK Python, so unverified	
+EdgePotentialImageFilter	done	itk_filter::edge_potential	Gradient as one image per component
+ExpImageFilter	done	itk_filter::exp	Integer results round and saturate; ITK truncates or wraps
+ExpNegativeImageFilter	done	itk_filter::exp_negative	Integer results round and saturate; ITK truncates or wraps
+HistogramMatchingImageFilter	partial	itk_filter::histogram_matching	f32 and f64; no reference histogram input and no output of histograms
+IntensityWindowingImageFilter	done	itk_filter::intensity_window	Center and width; integer results round
+InvertIntensityImageFilter	done	itk_filter::invert	Saturates; ITK wraps
+Log10ImageFilter	done	itk_filter::log10	Integer results round and saturate; ITK truncates or wraps
+LogImageFilter	done	itk_filter::log	Integer results round and saturate; ITK truncates or wraps
+MagnitudeAndPhaseToComplexImageFilter	skip	no complex pixel type	
+MaskImageFilter	done	itk_filter::mask, itk_filter::mask_with_value	Scalar images
+MaskNegatedImageFilter	done	itk_filter::mask_negated	Scalar images
+MaximumImageFilter	done	itk_filter::maximum	
+MinimumImageFilter	done	itk_filter::minimum	
+ModulusImageFilter	done	itk_filter::modulus	Constant divisor (SetDividend) is Image::map
+MultiplyImageFilter	done	itk_filter::multiply	Saturates; ITK wraps
+NaryAddImageFilter	done	itk_filter::nary_add	Integer results round and saturate; ITK truncates or wraps
+NaryMaximumImageFilter	done	itk_filter::nary_maximum	
+NormalizeImageFilter	done	itk_filter::normalize	f32 output; a constant image gives 0 where ITK gives NaN (0 for integer output)
+NormalizeToConstantImageFilter	done	itk_filter::normalize_to_constant	Floating point output; ITK truncates the divisor for integer images
+NotImageFilter	done	itk_filter::not	Fixed foreground 1 and background 0, u8 output
+OrImageFilter	done	itk_filter::or	Integer pixel types
+PowImageFilter	done	itk_filter::pow	Integer results round and saturate; ITK truncates or wraps
+RGBToLuminanceImageFilter	done	itk_filter::rgb_to_luminance	Three scalar images; rounds where ITK truncates
+RescaleIntensityImageFilter	done	itk_filter::rescale_intensity	Range of finite values; integer results round
+RoundImageFilter	done	itk_filter::round	Keeps large values, NaN, and infinity, which ITK loses for f32
+ShiftScaleImageFilter	partial	itk_filter::shift_scale	Rounds where ITK truncates; same type only; no underflow or overflow counts
+SigmoidImageFilter	done	itk_filter::sigmoid	Integer results round and saturate; ITK truncates or wraps
+SinImageFilter	done	itk_filter::sin	Integer results round and saturate; ITK truncates or wraps
+SqrtImageFilter	done	itk_filter::sqrt	Integer results round and saturate; ITK truncates or wraps
+SquareImageFilter	done	itk_filter::square	Integer results round and saturate; ITK truncates or wraps
+SubtractImageFilter	done	itk_filter::subtract	Saturates; ITK wraps
+SymmetricEigenAnalysisImageFilter	skip	needs tensor and vector pixels	
+SymmetricEigenAnalysisFixedDimensionImageFilter	skip	needs tensor and vector pixels	
+TanImageFilter	done	itk_filter::tan	Integer results round and saturate; ITK truncates or wraps
+TernaryAddImageFilter	done	itk_filter::ternary_add	Computed in f64; ITK computes in the input type
+TernaryMagnitudeImageFilter	done	itk_filter::ternary_magnitude	Computed in f64; ITK computes in the input type
+TernaryMagnitudeSquaredImageFilter	done	itk_filter::ternary_magnitude_squared	Computed in f64; ITK computes in the input type
+UnaryMinusImageFilter	todo	not in ITK Python, so unverified	
+VectorIndexSelectionCastImageFilter	skip	no vector pixel type	The components are already separate images
+VectorMagnitudeImageFilter	done	itk_filter::vector_magnitude	One image per component
+VectorRescaleIntensityImageFilter	todo	would take one image per component	
+WeightedAddImageFilter	done	itk_filter::weighted_add	Integer results round and saturate; ITK truncates or wraps
+XorImageFilter	done	itk_filter::xor	Integer pixel types
+MatrixIndexSelectionImageFilter	skip	no matrix pixel type	
+PolylineMaskImageFilter	skip	needs polyline paths	
+PolylineMask2DImageFilter	skip	needs polyline paths	
+Functor::Equal	todo	functor not wrapped in ITK Python, so unverified	
+Functor::NotEqual	todo	functor not wrapped in ITK Python, so unverified	
+Functor::Greater	todo	functor not wrapped in ITK Python, so unverified	
+Functor::GreaterEqual	todo	functor not wrapped in ITK Python, so unverified	
+Functor::Less	todo	functor not wrapped in ITK Python, so unverified	
+Functor::LessEqual	todo	functor not wrapped in ITK Python, so unverified	
+AbsoluteValueDifferenceImageFilter	done	itk_filter::absolute_difference	Saturates; ITK wraps
+CheckerBoardImageFilter	done	itk_filter::checker_board	A zero block size is an error; ITK divides by zero
+STAPLEImageFilter	done	itk_filter::staple	Undefined cases are errors; ITK gives NaN
+SimilarityIndexImageFilter	done	itk_filter::similarity_index	
+SquaredDifferenceImageFilter	done	itk_filter::squared_difference	Integer results round and saturate; ITK truncates or wraps
+AdditiveGaussianNoiseImageFilter	done	itk_filter::additive_gaussian_noise	Own random stream; matches statistically
+NoiseBaseImageFilter	skip	base class	
+SaltAndPepperNoiseImageFilter	done	itk_filter::salt_and_pepper_noise	Own random stream; matches statistically
+ShotNoiseImageFilter	done	itk_filter::shot_noise	Own random stream; matches statistically
+SpeckleNoiseImageFilter	done	itk_filter::speckle_noise	Own random stream; matches statistically
+LabelMapContourOverlayImageFilter	todo	contours of a label image plus label_overlay	
+LabelMapOverlayImageFilter	skip	needs LabelMap objects	label_overlay does this for label images
+LabelMapToRGBImageFilter	skip	needs LabelMap objects	label_to_rgb does this for label images
+LabelOverlayImageFilter	done	itk_filter::label_overlay	u8 grey input; three u8 outputs; rounds where ITK truncates
+LabelToRGBImageFilter	partial	itk_filter::label_to_rgb	Background is always black; no custom colours
+ScalarToRGBColormapImageFilter	partial	itk_filter::scalar_to_rgb_colormap	All 14 built-in maps, three u8 outputs, no custom map or alpha; rounds where ITK truncates
+ColormapFunction	done	itk_filter::Colormap	Enum instead of function objects
+CustomColormapFunction	todo	user-supplied channel tables	
+RedColormapFunction	done	itk_filter::Colormap::Red	
+GreenColormapFunction	done	itk_filter::Colormap::Green	
+BlueColormapFunction	done	itk_filter::Colormap::Blue	
+GreyColormapFunction	done	itk_filter::Colormap::Grey	
+HotColormapFunction	done	itk_filter::Colormap::Hot	
+CoolColormapFunction	done	itk_filter::Colormap::Cool	
+SpringColormapFunction	done	itk_filter::Colormap::Spring	
+SummerColormapFunction	done	itk_filter::Colormap::Summer	
+AutumnColormapFunction	done	itk_filter::Colormap::Autumn	
+WinterColormapFunction	done	itk_filter::Colormap::Winter	
+CopperColormapFunction	done	itk_filter::Colormap::Copper	
+JetColormapFunction	done	itk_filter::Colormap::Jet	
+HSVColormapFunction	done	itk_filter::Colormap::Hsv	
+OverUnderColormapFunction	done	itk_filter::Colormap::OverUnder	
+ImageAdaptor classes (AbsImageAdaptor and others)	skip	pipeline plumbing; Image::map	
+NaryFunctorImageFilter	skip	pipeline plumbing; for_each over slices

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.0 (2027-01-02)
+
+Many more of ITK's capabilities, in the libraries. Each was compared with ITK
+5.4.8; [spec/coverage.md](spec/coverage.md) says what is ported and what is not,
+and each item's documentation says where it differs from ITK. The `itk` command
+gains the new file formats, but not yet commands for the new filters.
+
+- `itk-filter`: pixel math, comparison, noise, and colour maps; recursive and
+  discrete Gaussians and derivatives, edge and Hessian filters, anisotropic
+  diffusion, curvature flow; padding, tiling, pasting, warping, contours, label
+  overlays, and synthetic sources.
+- `itk-segmentation`: nine automatic threshold methods; grayscale and binary
+  morphology, reconstruction, region growing, watershed; distance maps, label
+  shape and intensity statistics, fast marching, FFT, convolution, and
+  deconvolution.
+- `itk-registration`: `ImageRegistrationMethod` with Mattes mutual
+  information, masks, several optimizers, and resolution levels.
+- `itk-core`: 19 matrix transforms, B-spline, displacement field, and composite
+  transforms, and more interpolators.
+- `itk-io`: legacy VTK, MRC, GIPL, BMP, Bio-Rad, Stimulate, NIfTI `.hdr`/`.img`
+  pairs, `.nhdr` output, image series, and MATLAB transform files.
+
+Breaking: `itk_io::Format` has new variants.
+
 ## 0.1.1 (2027-01-02)
 
 Please upgrade. 0.1.0 can read some images with the wrong geometry or pixel

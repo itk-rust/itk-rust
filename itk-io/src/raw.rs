@@ -74,8 +74,12 @@ pub fn unit_columns(spacing: &mut [f64], direction: &mut [f64]) -> Result<()> {
 
 /// Opens the data file a header names, and says which if it cannot.
 pub fn open_detached(header: &Path, name: &str) -> Result<File> {
-    let path = detached_path(header, name)?;
-    File::open(&path).map_err(|e| {
+    open_data(&detached_path(header, name)?)
+}
+
+/// Opens a file of pixels that a header goes with, and says which if it cannot.
+pub fn open_data(path: &Path) -> Result<File> {
+    File::open(path).map_err(|e| {
         Error::Io(std::io::Error::new(
             e.kind(),
             format!("{}: {e}", path.display()),

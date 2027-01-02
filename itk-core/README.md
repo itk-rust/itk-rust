@@ -1,7 +1,8 @@
 # itk-core
 
 N-dimensional images (1 to 4 axes) with spacing, origin, and direction in LPS
-millimetres; eight scalar pixel types; interpolation; linear transforms.
+millimetres; eight scalar pixel types; interpolators; linear, B-spline,
+displacement field, and composite transforms.
 
 ```sh
 cargo add itk-core

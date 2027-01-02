@@ -9,7 +9,8 @@ purpose in the same change.
 ## Layout
 
 One directory per crate, plus `itk-rust.github.io/` (website), `packaging/`,
-and `bin/` (release scripts). One `Cargo.lock` at the root.
+`bin/` (release scripts), and `interop/` (comparisons with ITK). One
+`Cargo.lock` at the root. Remaining work is in `tasks.md`.
 
 ```
 itk-core
@@ -22,12 +23,10 @@ itk        re-exports all of the above; owns the `itk` binary
 
 ## Downstream
 
-The `mri-rust` workspace depends on `itk` by path with
+The `mri-rust` workspace depends on `itk`, at an exact version, with
 `default-features = false`. Keep that build pure Rust and free of third-party
 dependencies, and treat changes to `Image` and `Geometry` as breaking.
-`itk/tests/core_only.rs` guards the calls it makes. Its next release waits for
-`itk` to be on crates.io.
-
+`itk/tests/core_only.rs` guards the calls it makes.
 ## Check
 
 ```sh
@@ -37,6 +36,9 @@ cargo test
 RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --all-features
 cargo deny --all-features check
 ```
+
+After changing behaviour, also run `interop/run.sh`, and add a comparison for
+anything ported from ITK. `interop/coverage.py` regenerates `spec/coverage.md`.
 
 ## Rules
 

@@ -1,0 +1,70 @@
+BinaryThresholdImageFilter	done	itk_filter::binary_threshold	existing; writes 1 and 0, ITK 255 and 0 by default
+BinaryThresholdProjectionImageFilter	todo		
+HistogramThresholdCalculator	done	ThresholdMethod::threshold, Histogram	base class; one enum variant per calculator
+HistogramThresholdImageFilter	partial	histogram_threshold	no mask image, MaskOutput, or MaskValue
+HuangThresholdCalculator	done	ThresholdMethod::Huang	differs from ITK unless bins are one wide and centred on integers; see item docs
+HuangThresholdImageFilter	done	histogram_threshold(ThresholdMethod::Huang)	equal to ITK for u8 with default settings
+IntermodesThresholdCalculator	partial	ThresholdMethod::Intermodes	only UseInterMode=true
+IntermodesThresholdImageFilter	partial	histogram_threshold(ThresholdMethod::Intermodes)	only UseInterMode=true
+IsoDataThresholdCalculator	done	ThresholdMethod::IsoData	
+IsoDataThresholdImageFilter	done	histogram_threshold(ThresholdMethod::IsoData)	
+KappaSigmaThresholdImageCalculator	todo		
+KappaSigmaThresholdImageFilter	todo		
+KittlerIllingworthThresholdCalculator	todo		prototype did not match ITK; left out
+KittlerIllingworthThresholdImageFilter	todo		prototype did not match ITK; left out
+LiThresholdCalculator	todo		ITK 5.4.8 can hang or return values outside the histogram on small ones; matching not established
+LiThresholdImageFilter	todo		as the calculator
+MaximumEntropyThresholdCalculator	done	ThresholdMethod::MaximumEntropy	ITK's 1e-5 gain requirement is followed
+MaximumEntropyThresholdImageFilter	done	histogram_threshold(ThresholdMethod::MaximumEntropy)	
+MomentsThresholdCalculator	done	ThresholdMethod::Moments	two occupied bins are a rounding tie
+MomentsThresholdImageFilter	done	histogram_threshold(ThresholdMethod::Moments)	
+OtsuMultipleThresholdsCalculator	todo		
+OtsuMultipleThresholdsImageFilter	todo		
+OtsuThresholdCalculator	partial	ThresholdMethod::Otsu	no ReturnBinMidpoint
+OtsuThresholdImageFilter	partial	histogram_threshold(ThresholdMethod::Otsu), otsu	no ReturnBinMidpoint or mask image
+RenyiEntropyThresholdCalculator	done	ThresholdMethod::RenyiEntropy	rounds as exact arithmetic; ITK can report one bin lower
+RenyiEntropyThresholdImageFilter	done	histogram_threshold(ThresholdMethod::RenyiEntropy)	
+ShanbhagThresholdCalculator	done	ThresholdMethod::Shanbhag	
+ShanbhagThresholdImageFilter	done	histogram_threshold(ThresholdMethod::Shanbhag)	
+ThresholdImageFilter	todo		
+ThresholdLabelerImageFilter	todo		
+TriangleThresholdCalculator	todo		not yet matched to ITK
+TriangleThresholdImageFilter	todo		not yet matched to ITK
+YenThresholdCalculator	done	ThresholdMethod::Yen	
+YenThresholdImageFilter	done	histogram_threshold(ThresholdMethod::Yen)	
+AccumulateImageFilter	todo		
+AdaptiveHistogramEqualizationImageFilter	todo		
+BinaryProjectionImageFilter	todo		
+GetAverageSliceImageFilter	todo		not in the Python wheel
+ImageMomentsCalculator	todo		
+ImagePCADecompositionCalculator	todo		
+ImagePCAShapeModelEstimator	todo		
+ImageShapeModelEstimatorBase	skip	abstract base class	
+LabelOverlapMeasuresImageFilter	partial	label_overlap	existing; not re-checked here
+LabelStatisticsImageFilter	partial	itk_filter::label_statistics	existing; no median, histogram, or bounding box
+MaximumProjectionImageFilter	partial	itk_filter::maximum_intensity_projection	existing; drops the axis, ITK keeps it
+MeanProjectionImageFilter	todo		
+MedianProjectionImageFilter	todo		
+MinimumMaximumImageFilter	done	itk_filter::statistics	existing
+MinimumProjectionImageFilter	todo		
+MovingHistogramImageFilter	skip	implementation plumbing	
+MovingHistogramImageFilterBase	skip	implementation plumbing	
+ProjectionImageFilter	todo		base of the projections
+StandardDeviationProjectionImageFilter	todo		
+StatisticsImageFilter	partial	itk_filter::statistics	existing; no sum of squares
+SumProjectionImageFilter	todo		
+BayesianClassifierImageFilter	todo		needs one scalar image per class in place of a vector image
+BayesianClassifierInitializationImageFilter	todo		needs one scalar image per class in place of a vector image
+ImageClassifierBase	skip	abstract base class	
+ImageClassifierFilter	skip	framework plumbing	
+ImageGaussianModelEstimator	todo		
+ImageKmeansModelEstimator	todo		
+ImageModelEstimatorBase	skip	abstract base class	
+ScalarImageKmeansImageFilter	todo		
+BinaryMedianImageFilter	todo		
+LabelVotingImageFilter	todo		
+MultiLabelSTAPLEImageFilter	todo		not in the Python wheel
+STAPLEImageFilter	todo		
+VotingBinaryHoleFillingImageFilter	todo		
+VotingBinaryImageFilter	todo		
+VotingBinaryIterativeHoleFillingImageFilter	todo		

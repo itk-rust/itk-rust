@@ -17,8 +17,8 @@ default = ["dicom"]
 dicom = ["dep:itk-dicom"]
 
 [dependencies]
-itk-core = { version = "0.1.1", path = "../itk-core" }
-itk-dicom = { version = "0.1.1", path = "../itk-dicom", optional = true }
+itk-core = { version = "0.2.0", path = "../itk-core" }
+itk-dicom = { version = "0.2.0", path = "../itk-dicom", optional = true }
 flate2 = "1.2"
 png = "0.18"
 

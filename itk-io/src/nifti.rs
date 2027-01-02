@@ -1,4 +1,5 @@
-//! NIfTI-1 single files (`.nii`, `.nii.gz`).
+//! NIfTI-1 single files (`.nii`, `.nii.gz`). Header and image pairs, which share
+//! the header, are in `formats::nifti_pair`.
 //!
 //! NIfTI stores RAS coordinates; images in memory are LPS, so the first two
 //! physical components change sign on the way in and out.
@@ -23,7 +24,7 @@ const CODES: [(i16, PixelType); 8] = [
     (768, PixelType::U32),
 ];
 
-struct Header {
+pub(crate) struct Header {
     bytes: [u8; 348],
     big_endian: bool,
 }
@@ -43,6 +44,20 @@ impl Header {
 
     fn floats<const N: usize>(&self, at: usize) -> [f64; N] {
         std::array::from_fn(|i| self.float(at + 4 * i))
+    }
+
+    /// Where the pixels start, if that is in `range`.
+    pub(crate) fn offset(&self, range: std::ops::RangeInclusive<f64>) -> Result<u64> {
+        let offset = self.float(108);
+        if range.contains(&offset) {
+            Ok(offset as u64)
+        } else {
+            Err(Error::format("NIfTI vox_offset"))
+        }
+    }
+
+    pub(crate) fn magic(&self) -> &[u8] {
+        &self.bytes[344..348]
     }
 }
 
@@ -107,6 +122,18 @@ pub fn read(path: &Path) -> Result<AnyImage> {
     } else {
         Box::new(file)
     };
+    let header = read_header(&mut reader)?;
+    if header.magic() != b"n+1\0" {
+        return Err(Error::unsupported(
+            "not a single-file NIfTI-1 (magic n+1); name a pair .hdr or .img",
+        ));
+    }
+    let skip = header.offset(352.0..=16_777_216.0)? - 348;
+    pixels(&header, reader, skip)
+}
+
+/// The 348 bytes both kinds of NIfTI-1 file start with.
+pub(crate) fn read_header(reader: &mut impl Read) -> Result<Header> {
     let mut bytes = [0u8; 348];
     reader.read_exact(&mut bytes)?;
     let size_field: [u8; 4] = std::array::from_fn(|i| bytes[i]);
@@ -118,13 +145,12 @@ pub fn read(path: &Path) -> Result<AnyImage> {
         (_, 348) => true,
         _ => return Err(Error::format("not a NIfTI-1 file")),
     };
-    let header = Header { bytes, big_endian };
-    if &header.bytes[344..348] != b"n+1\0" {
-        return Err(Error::unsupported(
-            "only single-file NIfTI-1 (magic n+1); .hdr/.img pairs and Analyze are not supported",
-        ));
-    }
+    Ok(Header { bytes, big_endian })
+}
 
+/// The image a header describes, its pixels read after `skip` bytes.
+pub(crate) fn pixels(header: &Header, mut reader: impl Read, skip: u64) -> Result<AnyImage> {
+    let big_endian = header.big_endian;
     let dim: [i16; 8] = std::array::from_fn(|i| header.short(40 + 2 * i));
     let mut ndim = usize::try_from(dim[0])
         .ok()
@@ -170,7 +196,7 @@ pub fn read(path: &Path) -> Result<AnyImage> {
         }
     };
     let spacing3: [f64; 3] = std::array::from_fn(pixdim);
-    let (matrix, origin) = placement(&header, &spacing3);
+    let (matrix, origin) = placement(header, &spacing3);
     // RAS to LPS, and to millimetres.
     let sign = [-1.0, -1.0, 1.0];
     let m: Rotation =
@@ -213,14 +239,7 @@ pub fn read(path: &Path) -> Result<AnyImage> {
         .with_origin(&position)?
         .with_direction(&direction)?;
 
-    let offset = header.float(108);
-    if !(352.0..=16_777_216.0).contains(&offset) {
-        return Err(Error::format("NIfTI vox_offset"));
-    }
-    std::io::copy(
-        &mut (&mut reader).take(offset as u64 - 348),
-        &mut std::io::sink(),
-    )?;
+    std::io::copy(&mut (&mut reader).take(skip), &mut std::io::sink())?;
     let image = raw::read_pixels(reader, Compression::None, pixel_type, big_endian, geometry)?;
 
     let (slope, intercept) = (header.float(112), header.float(116));
@@ -294,6 +313,33 @@ fn quaternion(mut r: Rotation) -> ([f64; 3], f64) {
 }
 
 pub fn write(path: &Path, image: &AnyImage) -> Result<()> {
+    let header = header_of(image)?;
+    let payload = raw::encode(image);
+    let gzipped = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("gz"));
+    raw::write_atomically(path, |w| write_parts(w, gzipped, &[&header, &payload]))
+}
+
+/// Writes byte strings one after another, gzipped if asked.
+pub(crate) fn write_parts(w: &mut impl Write, gzipped: bool, parts: &[&[u8]]) -> Result<()> {
+    if gzipped {
+        let mut encoder = GzEncoder::new(w, Level::default());
+        for part in parts {
+            encoder.write_all(part)?;
+        }
+        encoder.finish()?;
+    } else {
+        for part in parts {
+            w.write_all(part)?;
+        }
+    }
+    Ok(())
+}
+
+/// The header of an image, with the four bytes that say there are no
+/// extensions, as a single file holds it.
+pub(crate) fn header_of(image: &AnyImage) -> Result<[u8; 352]> {
     let geometry = image.geometry();
     let n = geometry.ndim();
     let code = CODES
@@ -387,21 +433,5 @@ pub fn write(path: &Path, image: &AnyImage) -> Result<()> {
         put(280 + 16 * a + 12, &(origin[a] as f32).to_le_bytes());
     }
     put(344, b"n+1\0");
-
-    let payload = raw::encode(image);
-    let gzipped = path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("gz"));
-    raw::write_atomically(path, |w| {
-        if gzipped {
-            let mut encoder = GzEncoder::new(w, Level::default());
-            encoder.write_all(&header)?;
-            encoder.write_all(&payload)?;
-            encoder.finish()?;
-        } else {
-            w.write_all(&header)?;
-            w.write_all(&payload)?;
-        }
-        Ok(())
-    })
+    Ok(header)
 }

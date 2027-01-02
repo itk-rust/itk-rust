@@ -1,7 +1,8 @@
 # itk-io
 
-Read and write NIfTI-1, NRRD, MetaImage, and PNG, read DICOM, and read and
-write ITK `.tfm` transform files.
+Read and write NIfTI-1, NRRD, MetaImage, PNG, legacy VTK, MRC, GIPL, BMP,
+Bio-Rad, and Stimulate images and image series, read DICOM, and read and write
+ITK transform files (text and MATLAB).
 
 ```sh
 cargo add itk-io

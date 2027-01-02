@@ -68,5 +68,15 @@ The two Otsu thresholds are reported differently and can part a few pixels
 differently. In 192 random images, ITK's split never separated the classes
 better than ours.
 
-This was a one-off run, not part of CI. Compressed DICOM, files from scanners,
-and Windows and Linux hosts were not covered.
+## Since 0.2.0
+
+The comparisons are in [`interop/`](../interop) and run with
+`interop/run.sh`, on synthetic data: the command's file, DICOM, transform,
+filter, and segmentation results, and one script for each family of ported
+library filters. On macOS (arm64) all 40,779 checks pass.
+
+A passing check means agreement within the script's tolerance, or, where
+`itk` deliberately differs, agreement on what should still agree. The
+differences are in each item's documentation and in the comments of the
+scripts. Compressed DICOM and files from scanners are not covered, and `i8`,
+`u32`, `i32`, `f64`, 1D, and 4D images only in part.

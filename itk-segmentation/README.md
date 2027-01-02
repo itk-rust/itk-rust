@@ -1,7 +1,8 @@
 # itk-segmentation
 
-Otsu thresholding, connected components, region growing, binary morphology,
-hole filling, and Dice and Jaccard overlap.
+Automatic thresholds, connected components, region growing, watershed, binary
+and grayscale morphology, distance maps, label statistics, fast marching, FFT,
+convolution, deconvolution, and overlap measures.
 
 ```sh
 cargo add itk-segmentation

@@ -1,0 +1,33 @@
+ClassName	status	item	note
+ImageFileReader	partial	itk_io::read	scalar pixels, the formats listed in the specification
+ImageFileWriter	partial	itk_io::write	
+NiftiImageIO	partial	itk_io (NIfTI-1)	no NIfTI-2; no vector images
+NrrdImageIO	partial	itk_io (NRRD)	no vector images
+MetaImageIO	partial	itk_io (MetaImage)	no vector images
+PNGImageIO	partial	itk_io (PNG)	8 and 16 bit grayscale
+GDCMImageIO	partial	itk_dicom	uncompressed monochrome only; no enhanced multi-frame
+GDCMSeriesFileNames	partial	itk_dicom	series chosen by UID
+MedianImageFilter	done	itk_filter::median	
+MeanImageFilter	done	itk_filter::mean	
+LaplacianImageFilter	done	itk_filter::laplacian	
+GradientMagnitudeImageFilter	partial	itk_filter::gradient_magnitude	one-sided differences at the border
+ConnectedComponentImageFilter	done	itk_segmentation::connected_components	
+ConnectedThresholdImageFilter	done	itk_segmentation::connected_threshold	one seed at a time
+BinaryDilateImageFilter	done	itk_segmentation::dilate	
+BinaryErodeImageFilter	done	itk_segmentation::erode	
+BinaryMorphologicalOpeningImageFilter	done	itk_segmentation::opening	
+BinaryMorphologicalClosingImageFilter	done	itk_segmentation::closing	
+BinaryFillholeImageFilter	done	itk_segmentation::fill_holes	
+BinShrinkImageFilter	done	itk_filter::bin_shrink	
+RegionOfInterestImageFilter	done	itk_filter::region_of_interest	
+RescaleIntensityImageFilter	done	itk_filter::rescale_intensity	
+IntensityWindowingImageFilter	done	itk_filter::intensity_window	
+ResampleImageFilter	partial	itk_filter::resample	linear and nearest interpolation
+LinearInterpolateImageFunction	done	itk_filter::resample	
+NearestNeighborInterpolateImageFunction	done	itk_filter::resample	
+StatisticsImageFilter	done	itk_filter::statistics	
+LabelStatisticsImageFilter	partial	itk_filter::label_statistics	
+LabelOverlapMeasuresImageFilter	done	itk_segmentation::label_overlap	
+MaximumProjectionImageFilter	done	itk_filter::maximum_intensity_projection	
+ExtractImageFilter	partial	itk_filter::extract_slice	one slice
+TransformFileReaderTemplate	done	itk_io::formats::transforms	

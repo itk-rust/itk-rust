@@ -1,0 +1,126 @@
+ClassName	status	item	note
+ApproximateSignedDistanceMapImageFilter	done	approximate_signed_distance_map	pixel units throughout; equal to ITK for unit spacing
+ContourDirectedMeanDistanceImageFilter	done	contour_directed_mean_distance	an image without a contour is an error
+ContourMeanDistanceImageFilter	done	contour_mean_distance	an image without a contour is an error
+DanielssonDistanceMapImageFilter	done	danielsson_distance_map	exact distances; ITK can overestimate
+DirectedHausdorffDistanceImageFilter	done	directed_hausdorff_distance	an empty image is an error
+FastChamferDistanceImageFilter	partial	fast_chamfer_distance	1D to 3D, default weights, no narrow band output
+HausdorffDistanceImageFilter	done	hausdorff_distance	an empty image is an error
+IsoContourDistanceImageFilter	partial	iso_contour_distance	no narrow band input
+SignedDanielssonDistanceMapImageFilter	done	signed_danielsson_distance_map	exact distances; ITK can overestimate
+SignedMaurerDistanceMapImageFilter	done	signed_maurer_distance_map	refuses non-perpendicular axes when spacing is used
+AggregateLabelMapFilter	done	aggregate_labels	
+AutoCropLabelMapFilter	done	auto_crop_labels	the origin moves instead of the region index
+BinaryFillholeImageFilter	done	fill_holes	in morphology, not changed here
+BinaryGrindPeakImageFilter	done	binary_grind_peak	
+BinaryImageToLabelMapFilter	partial	connected_components	labels run from the largest object
+BinaryImageToShapeLabelMapFilter	partial	connected_components + label_shape_statistics	labels run from the largest object
+BinaryImageToStatisticsLabelMapFilter	partial	connected_components + label_intensity_statistics	labels run from the largest object
+BinaryNotImageFilter	done	binary_not	
+BinaryReconstructionByDilationImageFilter	done	binary_reconstruction_by_dilation	
+BinaryReconstructionByErosionImageFilter	done	binary_reconstruction_by_erosion	
+BinaryShapeKeepNObjectsImageFilter	done	binary_shape_keep_n_objects	ties are broken differently
+BinaryShapeOpeningImageFilter	done	binary_shape_opening	
+BinaryStatisticsKeepNObjectsImageFilter	done	binary_statistics_keep_n_objects	
+BinaryStatisticsOpeningImageFilter	done	binary_statistics_opening	
+ChangeLabelLabelMapFilter	done	change_labels	
+ChangeRegionLabelMapFilter	skip	region_of_interest on the label image	no separate label map
+CropLabelMapFilter	skip	region_of_interest on the label image	no separate label map
+FixedArray	skip	Rust arrays	container
+ImageSource	skip	functions	pipeline plumbing
+ImageToImageFilter	skip	functions	pipeline plumbing
+InPlaceLabelMapFilter	skip	functions	pipeline plumbing
+LabelImageToLabelMapFilter	skip	a label image is the label map	container
+LabelImageToShapeLabelMapFilter	partial	label_shape_statistics	no oriented bounding box
+LabelImageToStatisticsLabelMapFilter	partial	label_intensity_statistics	no oriented bounding box or per-object histogram
+LabelMap	skip	a label image	container
+LabelMapFilter	skip	functions	base class
+LabelMapMaskImageFilter	partial	label_map_mask	no cropping
+LabelMapToBinaryImageFilter	skip	binary_threshold on the label image	no separate label map
+LabelMapToLabelImageFilter	skip	a label image is the label map	container
+LabelObject	skip	a label	container
+LabelObjectLine	skip	none	container
+LabelSelectionLabelMapFilter	skip	change_labels	base class
+LabelShapeKeepNObjectsImageFilter	done	label_shape_keep_n_objects	ties are broken differently
+LabelShapeOpeningImageFilter	done	label_shape_opening	
+LabelStatisticsKeepNObjectsImageFilter	done	label_statistics_keep_n_objects	ties are broken differently
+LabelStatisticsOpeningImageFilter	done	label_statistics_opening	
+LabelUniqueLabelMapFilter	skip	none	a label image has no overlapping objects
+MergeLabelMapFilter	todo	merging label maps	
+MergeLabelMapFilterEnums	todo	merging label maps	
+ObjectByObjectLabelMapFilter	skip	none	pipeline plumbing
+PadLabelMapFilter	skip	pad on the label image	no separate label map
+RegionFromReferenceLabelMapFilter	skip	region_of_interest on the label image	no separate label map
+RelabelLabelMapFilter	done	relabel_labels	
+ScanlineFilterCommon	skip	none	internal base class
+ShapeKeepNObjectsLabelMapFilter	done	label_shape_keep_n_objects	
+ShapeLabelMapFilter	partial	label_shape_statistics	no oriented bounding box
+ShapeLabelObject	partial	ShapeStatistics	no oriented bounding box
+ShapeOpeningLabelMapFilter	done	label_shape_opening	
+ShapePositionLabelMapFilter	todo	marking object positions	
+ShapeRelabelImageFilter	done	shape_relabel	
+ShapeRelabelLabelMapFilter	done	shape_relabel	
+ShapeUniqueLabelMapFilter	skip	none	a label image has no overlapping objects
+ShiftScaleLabelMapFilter	todo	shifting and scaling label values	
+StatisticsKeepNObjectsLabelMapFilter	done	label_statistics_keep_n_objects	
+StatisticsLabelMapFilter	partial	label_intensity_statistics	no per-object histogram
+StatisticsLabelObject	partial	IntensityStatistics	no per-object histogram
+StatisticsOpeningLabelMapFilter	done	label_statistics_opening	
+StatisticsPositionLabelMapFilter	todo	marking object positions	
+StatisticsRelabelImageFilter	done	statistics_relabel	
+StatisticsRelabelLabelMapFilter	done	statistics_relabel	
+StatisticsUniqueLabelMapFilter	skip	none	a label image has no overlapping objects
+std::map	skip	BTreeMap	container
+std::vector	skip	Vec	container
+FastMarchingBase	skip	fast_marching	base class
+FastMarchingExtensionImageFilter	partial	fast_marching_extension	one auxiliary value, kept as f64 and weighted with spacing
+FastMarchingImageFilter	partial	fast_marching	no outside points, collected points, or label image
+FastMarchingImageFilterBase	partial	fast_marching	no topology constraints
+FastMarchingImageFilterEnums	skip	internal state	enumeration
+FastMarchingImageToNodePairContainerAdaptor	todo	seeds from images	
+FastMarchingReachedTargetNodesStoppingCriterion	todo	stopping at target nodes	
+FastMarchingReachedTargetNodesStoppingCriterionEnums	todo	stopping at target nodes	
+FastMarchingStoppingCriterionBase	skip	FastMarchingOptions	base class
+FastMarchingThresholdStoppingCriterion	done	FastMarchingOptions::stopping_value	
+FastMarchingTraitsEnums	skip	none	enumeration, mostly for meshes
+FastMarchingUpwindGradientImageFilter	partial	fast_marching_upwind_gradient	no target points
+FastMarchingUpwindGradientImageFilterBase	partial	fast_marching_upwind_gradient	no target points
+FastMarchingUpwindGradientImageFilterEnums	skip	none	enumeration of target modes
+LevelSetNode	skip	Seed	container
+NodePair	skip	Seed	container
+VectorContainer	skip	slices of Seed	container
+ConvolutionImageFilter	done	convolution	integer results are rounded, ITK truncates
+ConvolutionImageFilterBase	skip	ConvolutionOptions	base class
+ConvolutionImageFilterBaseEnums	skip	ConvolutionOptions::valid	enumeration
+FFTConvolutionImageFilter	done	fft_convolution	integer results are rounded, ITK truncates
+FFTNormalizedCorrelationImageFilter	done	fft_normalized_correlation	f64 output
+MaskedFFTNormalizedCorrelationImageFilter	done	masked_fft_normalized_correlation	f64 output; non-zero mask values include a pixel
+ComplexToComplex1DFFTImageFilter	done	complex_to_complex_fft_1d	complex images are two real images
+ComplexToComplexFFTImageFilter	done	complex_to_complex_fft	complex images are two real images
+ComplexToComplexFFTImageFilterEnums	skip	inverse: bool	enumeration
+FFTPadImageFilter	done	fft_pad	the origin moves instead of the region index
+FFTShiftImageFilter	done	fft_shift	
+Forward1DFFTImageFilter	done	forward_fft_1d	
+ForwardFFTImageFilter	done	forward_fft	any size
+FullToHalfHermitianImageFilter	done	full_to_half_hermitian	
+HalfHermitianToRealInverseFFTImageFilter	done	half_hermitian_to_real_inverse_fft	
+HalfToFullHermitianImageFilter	done	half_to_full_hermitian	
+Inverse1DFFTImageFilter	done	inverse_fft_1d	
+InverseFFTImageFilter	done	inverse_fft	
+RealToHalfHermitianForwardFFTImageFilter	done	real_to_half_hermitian_forward_fft	keeps the grid, ITK does not
+VnlComplexToComplex1DFFTImageFilter	skip	one built-in transform	choice of FFT back end
+VnlComplexToComplexFFTImageFilter	skip	one built-in transform	choice of FFT back end
+VnlFFTImageFilterInitFactory	skip	one built-in transform	choice of FFT back end
+VnlForward1DFFTImageFilter	skip	one built-in transform	choice of FFT back end
+VnlForwardFFTImageFilter	skip	one built-in transform	choice of FFT back end
+VnlHalfHermitianToRealInverseFFTImageFilter	skip	one built-in transform	choice of FFT back end
+VnlInverse1DFFTImageFilter	skip	one built-in transform	choice of FFT back end
+VnlInverseFFTImageFilter	skip	one built-in transform	choice of FFT back end
+VnlRealToHalfHermitianForwardFFTImageFilter	skip	one built-in transform	choice of FFT back end
+InverseDeconvolutionImageFilter	done	inverse_deconvolution	integer results are rounded, ITK truncates
+IterativeDeconvolutionImageFilter	skip	iterations parameter	base class
+LandweberDeconvolutionImageFilter	done	landweber_deconvolution	integer results are rounded, ITK truncates
+ProjectedLandweberDeconvolutionImageFilter	done	projected_landweber_deconvolution	integer results are rounded, ITK truncates
+RichardsonLucyDeconvolutionImageFilter	done	richardson_lucy_deconvolution	integer results are rounded, ITK truncates
+TikhonovDeconvolutionImageFilter	done	tikhonov_deconvolution	integer results are rounded, ITK truncates
+WienerDeconvolutionImageFilter	done	wiener_deconvolution	integer results are rounded, ITK truncates

@@ -1,9 +1,9 @@
 # Comparisons
 
 **Use [ITK](https://itk.org)** (C++, or `pip install itk`) if you need its
-breadth: hundreds of filters, level sets, deformable registration, compressed
-and colour DICOM, many more formats, multithreading, GPU support, and twenty
-years of validation. This project covers a small part of that.
+breadth: level sets, demons, vector images and meshes, compressed and colour
+DICOM, many more formats, wider multithreading, GPU support, and twenty years of
+validation. This project covers only [part of that](spec/coverage.md).
 
 **Use [SimpleITK](https://simpleitk.org)** for a simpler interface to ITK.
 
@@ -13,7 +13,6 @@ library or a single static command for common tasks, with no C++ toolchain.
 **Use [dicom-rs](https://github.com/Enet4/dicom-rs)** for general DICOM work;
 `itk-dicom` is built on it.
 
-Known limits of 0.1.1: scalar pixels only; 1 to 4 dimensions; only the median
-filter and binary morphology use more than one processor;
-no compressed or enhanced multi-frame DICOM; no deformable registration; no
-`.hdr/.img` NIfTI pairs or NIfTI-2.
+Known limits of 0.2.0: scalar pixels only; 1 to 4 dimensions; no compressed or
+enhanced multi-frame DICOM; no demons or level sets; no meshes; no TIFF, JPEG,
+HDF5, or MINC; no NIfTI-2.

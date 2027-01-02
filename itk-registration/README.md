@@ -1,7 +1,8 @@
 # itk-registration
 
-Translation, rigid, and affine registration with mean squares or correlation
-metrics, regular-step gradient descent, and a multi-resolution pyramid.
+Translation, rigid, and affine registration, and `ImageRegistrationMethod`,
+following ITK's v4 framework: Mattes mutual information and other metrics,
+many transforms, several optimizers, and resolution levels.
 
 ```sh
 cargo add itk-registration

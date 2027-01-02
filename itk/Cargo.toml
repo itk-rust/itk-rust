@@ -35,14 +35,46 @@ full = ["io", "dicom", "filter", "segmentation", "registration", "fake"]
 all-features = true
 
 [dependencies]
-itk-core = { version = "0.1.1", path = "../itk-core" }
-itk-cli = { version = "0.1.1", path = "../itk-cli", optional = true }
-itk-dicom = { version = "0.1.1", path = "../itk-dicom", optional = true }
-itk-fake = { version = "0.1.1", path = "../itk-fake", optional = true }
-itk-filter = { version = "0.1.1", path = "../itk-filter", optional = true }
-itk-io = { version = "0.1.1", path = "../itk-io", optional = true, default-features = false }
-itk-registration = { version = "0.1.1", path = "../itk-registration", optional = true }
-itk-segmentation = { version = "0.1.1", path = "../itk-segmentation", optional = true }
+itk-core = { version = "0.2.0", path = "../itk-core" }
+itk-cli = { version = "0.2.0", path = "../itk-cli", optional = true }
+itk-dicom = { version = "0.2.0", path = "../itk-dicom", optional = true }
+itk-fake = { version = "0.2.0", path = "../itk-fake", optional = true }
+itk-filter = { version = "0.2.0", path = "../itk-filter", optional = true }
+itk-io = { version = "0.2.0", path = "../itk-io", optional = true, default-features = false }
+itk-registration = { version = "0.2.0", path = "../itk-registration", optional = true }
+itk-segmentation = { version = "0.2.0", path = "../itk-segmentation", optional = true }
+
+[[example]]
+name = "run_grid"
+required-features = ["full"]
+
+[[example]]
+name = "run_formats"
+required-features = ["full"]
+
+[[example]]
+name = "run_smooth"
+required-features = ["full"]
+
+[[example]]
+name = "run_distance"
+required-features = ["full"]
+
+[[example]]
+name = "run_pixelmath"
+required-features = ["full"]
+
+[[example]]
+name = "run_morphology"
+required-features = ["full"]
+
+[[example]]
+name = "run_threshold"
+required-features = ["full"]
+
+[[example]]
+name = "run_registration"
+required-features = ["full"]
 
 [[test]]
 name = "main"

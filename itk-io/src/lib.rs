@@ -2,12 +2,18 @@
 //!
 //! | Format | Extensions | Read | Write |
 //! | ------ | ---------- | ---- | ----- |
-//! | NIfTI-1 | `.nii`, `.nii.gz` | yes | yes |
-//! | NRRD | `.nrrd`, `.nhdr` | yes | `.nrrd` |
+//! | NIfTI-1 | `.nii`, `.nii.gz`, `.hdr` with `.img` | yes | yes |
+//! | NRRD | `.nrrd`, `.nhdr` | yes | yes |
 //! | MetaImage | `.mha`, `.mhd` | yes | yes |
 //! | PNG (2D grayscale) | `.png` | yes | 8 and 16 bit |
 //! | DICOM (feature `dicom`) | `.dcm`, or a series directory | yes | see `itk-dicom` |
-//! | ITK transform text | `.tfm`, `.txt` | yes | yes |
+//! | Legacy VTK structured points | `.vtk` | yes | yes |
+//! | MRC | `.mrc`, `.rec` | yes | yes |
+//! | GIPL | `.gipl`, `.gipl.gz` | yes | yes |
+//! | BMP (gray) | `.bmp` | yes | 2D `u8` |
+//! | Bio-Rad | `.pic` | yes | `u8`, `u16` |
+//! | Stimulate | `.spr` with `.sdt` | yes | yes |
+//! | ITK transforms, text and MATLAB | `.tfm`, `.txt`, `.mat` | yes | yes |
 //!
 //! Geometry is always returned in millimetres in the LPS patient coordinate
 //! system, as ITK does, whatever the file uses.
@@ -27,11 +33,13 @@
 //! # Ok::<(), itk_core::Error>(())
 //! ```
 
+pub mod formats;
 mod metaimage;
 mod nifti;
 mod nrrd;
 mod png_format;
 mod raw;
+pub mod registration_transform_file;
 pub mod transform_file;
 
 use std::path::Path;
@@ -46,6 +54,38 @@ pub use itk_dicom as dicom;
 pub enum Format {
     /// NIfTI-1 single file.
     Nifti,
+    /// NIfTI-1 header and image pair (`.hdr` and `.img`). Unlike ITK, Analyze
+    /// 7.5 headers are refused.
+    NiftiPair,
+    /// Legacy VTK structured points, as ITK's `VTKImageIO`. Unlike ITK: binary
+    /// files are written; an oblique image is refused, not flattened; a single
+    /// slice that is placed or spaced in z stays 3D; cell data, short data, and
+    /// binary data without `LOOKUP_TABLE` are refused.
+    Vtk,
+    /// MRC, as ITK's `MRCImageIO`; a 2D image reads back as one slice. Unlike
+    /// ITK: mode 0 is signed if the file says so (an IMOD flag or MRC2014
+    /// version); a non-zero `nxstart`, another axis order, skewed cells, and
+    /// short data are refused; an oblique image is not written.
+    Mrc,
+    /// GIPL, as ITK's `GiplImageIO`; a 2D image reads back as one slice. As in
+    /// ITK, its matrix and calibration fields are ignored. Unlike ITK, short
+    /// data is refused and an oblique image is not written.
+    Gipl,
+    /// Windows bitmap, as ITK's `BMPImageIO`, but only of gray levels: 8 bits
+    /// with a gray palette, read as `u8` where ITK expands to RGB. Colour and
+    /// 24 or 32 bit files are refused. No geometry. Unlike ITK, the later and
+    /// the OS/2 headers are read correctly, and short data is refused.
+    Bmp,
+    /// Bio-Rad confocal image, as ITK's `BioRadImageIO`. One spacing for all
+    /// axes. Unlike ITK: files with axis calibration notes are refused; 16-bit
+    /// pixels are written little-endian (ITK writes them swapped); anisotropic
+    /// spacing and an origin are refused, not dropped.
+    BioRad,
+    /// Stimulate header and data, as ITK's `StimulateImageIO`. Unlike ITK:
+    /// `LWORD` is 32 bit; `u8`, `u16`, and `f64`, which ITK writes but cannot
+    /// read, and `i32`, which it misreads, are not written; an oblique image is
+    /// not written.
+    Stimulate,
     /// NRRD.
     Nrrd,
     /// MetaImage.
@@ -74,6 +114,20 @@ impl Format {
         let ends = |suffixes: &[&str]| suffixes.iter().any(|s| name.ends_with(s));
         if ends(&[".nii", ".nii.gz"]) {
             Ok(Self::Nifti)
+        } else if ends(&[".hdr", ".img", ".hdr.gz", ".img.gz"]) {
+            Ok(Self::NiftiPair)
+        } else if ends(&[".vtk"]) {
+            Ok(Self::Vtk)
+        } else if ends(&[".mrc", ".rec"]) {
+            Ok(Self::Mrc)
+        } else if ends(&[".gipl", ".gipl.gz"]) {
+            Ok(Self::Gipl)
+        } else if ends(&[".bmp"]) {
+            Ok(Self::Bmp)
+        } else if ends(&[".pic"]) {
+            Ok(Self::BioRad)
+        } else if ends(&[".spr"]) {
+            Ok(Self::Stimulate)
         } else if ends(&[".nrrd", ".nhdr"]) {
             Ok(Self::Nrrd)
         } else if ends(&[".mha", ".mhd"]) {
@@ -84,7 +138,7 @@ impl Format {
             Ok(Self::Dicom)
         } else {
             Err(Error::unsupported(format!(
-                "cannot tell the format of {}; use .nii, .nii.gz, .nrrd, .mha, .mhd, .png, .dcm, or a DICOM directory",
+                "cannot tell the format of {}; use .nii, .nii.gz, .hdr, .img, .nrrd, .mha, .mhd, .vtk, .mrc, .rec, .gipl, .png, .bmp, .pic, .spr, .dcm, or a DICOM directory",
                 path.display()
             )))
         }
@@ -159,6 +213,13 @@ fn naming(path: &Path, error: Error) -> Error {
 fn read_format(path: &Path, format: Format) -> Result<AnyImage> {
     match format {
         Format::Nifti => nifti::read(path),
+        Format::NiftiPair => formats::nifti_pair::read(path),
+        Format::Vtk => formats::vtk::read(path),
+        Format::Mrc => formats::mrc::read(path),
+        Format::Gipl => formats::gipl::read(path),
+        Format::Bmp => formats::bmp::read(path),
+        Format::BioRad => formats::biorad::read(path),
+        Format::Stimulate => formats::stimulate::read(path),
         Format::Nrrd => nrrd::read(path),
         Format::MetaImage => metaimage::read(path),
         Format::Png => png_format::read(path),
@@ -203,6 +264,13 @@ fn write_format(
 ) -> Result<()> {
     match format {
         Format::Nifti => nifti::write(path, image),
+        Format::NiftiPair => formats::nifti_pair::write(path, image),
+        Format::Vtk => formats::vtk::write(path, image),
+        Format::Mrc => formats::mrc::write(path, image),
+        Format::Gipl => formats::gipl::write(path, image),
+        Format::Bmp => formats::bmp::write(path, image),
+        Format::BioRad => formats::biorad::write(path, image),
+        Format::Stimulate => formats::stimulate::write(path, image),
         Format::Nrrd => nrrd::write(path, image, options),
         Format::MetaImage => metaimage::write(path, image, options),
         Format::Png => png_format::write(path, image),

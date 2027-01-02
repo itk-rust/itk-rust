@@ -37,8 +37,9 @@ fn write_text(path: &Path, transform: &Affine) -> Result<()> {
     raw::write_atomically(path, |w| Ok(w.write_all(text.as_bytes())?))
 }
 
-/// Reads one linear transform: affine, translation, identity, `Euler2D`,
-/// `Euler3D`, or `VersorRigid3D`. It comes back as the equivalent [`Affine`].
+/// Reads one linear transform of any
+/// [`MatrixTransformKind`](itk_core::registration_transform::MatrixTransformKind)
+/// family. It comes back as the equivalent [`Affine`].
 ///
 /// # Errors
 ///
@@ -158,6 +159,7 @@ fn read_text(path: &Path) -> Result<Affine> {
             ];
             Affine::centered(&matrix, &p[3..], &center)
         }
-        other => Err(Error::unsupported(format!("transform kind {other}"))),
+        // The other linear families.
+        _ => crate::registration_transform_file::linear(&text),
     }
 }

@@ -1,0 +1,54 @@
+BinomialBlurImageFilter	done	itk_filter::binomial_blur	f32 result; ITK returns the input type, truncating
+DiscreteGaussianImageFilter	done	itk_filter::discrete_gaussian	f32 result; kernel more accurate than ITK above variance of about 50 pixel^2
+FFTDiscreteGaussianImageFilter	todo	needs an FFT	
+FFTDiscreteGaussianImageFilterEnums	todo	goes with FFTDiscreteGaussianImageFilter	
+FFTDiscreteGaussianImageFilterFactory	skip	object factory plumbing	
+MeanImageFilter	partial	itk_filter::mean (existing)	one radius for all axes; integer means rounded, ITK truncates
+MedianImageFilter	partial	itk_filter::median (existing)	one radius for all axes
+RecursiveGaussianImageFilter	done	itk_filter::recursive_gaussian	f32 result; axis must have 4 pixels
+RecursiveGaussianImageFilterEnums	done	itk_filter::GaussianOrder	
+SmoothingRecursiveGaussianImageFilter	done	itk_filter::smoothing_recursive_gaussian	f32 result; one sigma or one per axis
+BilateralImageFilter	done	itk_filter::bilateral	f32 result; range table size and domain radius fixed at ITK defaults
+CannyEdgeDetectionImageFilter	done	itk_filter::canny_edge_detection	u8 0/1 result; thresholds and derivatives in pixel units as ITK
+DerivativeImageFilter	done	itk_filter::derivative	divides by spacing^order; ITK divides by spacing once
+DiscreteGaussianDerivativeImageFilter	done	itk_filter::discrete_gaussian_derivative	odd orders have the correct sign; ITK 5.4 negates them
+GradientVectorFlowImageFilter	done	itk_filter::gradient_vector_flow	one scalar image per component; the default Laplacian only
+Hessian3DToVesselnessMeasureImageFilter	done	itk_filter::hessian_3d_to_vesselness_measure	Hessian as six scalar images
+HessianRecursiveGaussianImageFilter	done	itk_filter::hessian_recursive_gaussian	upper triangle as scalar images, along the image axes
+HessianToObjectnessMeasureImageFilter	done	itk_filter::hessian_to_objectness_measure	Hessian as scalar images
+HoughTransform2DCirclesImageFilter	todo		
+HoughTransform2DLinesImageFilter	todo		
+LaplacianImageFilter	done	itk_filter::laplacian (existing)	always uses image spacing
+LaplacianRecursiveGaussianImageFilter	done	itk_filter::laplacian_recursive_gaussian	
+LaplacianSharpeningImageFilter	done	itk_filter::laplacian_sharpening	f32 result; a constant Laplacian leaves the image unchanged
+MaskFeaturePointSelectionFilter	skip	produces a point set, and takes tensor images	
+MultiScaleHessianBasedMeasureImageFilter	done	itk_filter::multi_scale_hessian_based_measure	the measure is a closure; no Hessian output image
+MultiScaleHessianBasedMeasureImageFilterEnums	done	itk_filter::SigmaStepMethod	
+SimpleContourExtractorImageFilter	done	itk_filter::simple_contour_extractor	u8 0/1 result
+SobelEdgeDetectionImageFilter	done	itk_filter::sobel_edge_detection	2D and 3D only; f32 result
+UnsharpMaskImageFilter	done	itk_filter::unsharp_mask	integers rounded and saturated; ITK truncates
+ZeroCrossingBasedEdgeDetectionImageFilter	done	itk_filter::zero_crossing_based_edge_detection	u8 0/1 result
+ZeroCrossingImageFilter	done	itk_filter::zero_crossing	u8 0/1 result
+DifferenceOfGaussiansGradientImageFilter	done	itk_filter::difference_of_gaussians_gradient	one scalar image per axis
+GradientImageFilter	partial	itk_filter::gradient (existing)	one-sided at the border; always physical spacing and direction
+GradientMagnitudeImageFilter	partial	itk_filter::gradient_magnitude (existing)	one-sided at the border
+GradientMagnitudeRecursiveGaussianImageFilter	done	itk_filter::gradient_magnitude_recursive_gaussian	
+GradientRecursiveGaussianImageFilter	done	itk_filter::gradient_recursive_gaussian	one scalar image per axis
+VectorGradientMagnitudeImageFilter	partial	itk_filter::vector_gradient_magnitude	one scalar image per component; no derivative weights
+AnisotropicDiffusionImageFilter	done	itk_filter::AnisotropicDiffusion	base class: its parameters; no fixed average gradient magnitude or gradient magnitude scaling
+CurvatureAnisotropicDiffusionImageFilter	done	itk_filter::curvature_anisotropic_diffusion	f32 result
+GradientAnisotropicDiffusionImageFilter	done	itk_filter::gradient_anisotropic_diffusion	f32 result
+VectorCurvatureAnisotropicDiffusionImageFilter	todo	behaviour not yet reproduced	
+VectorGradientAnisotropicDiffusionImageFilter	done	itk_filter::vector_gradient_anisotropic_diffusion	one scalar image per component
+BinaryMinMaxCurvatureFlowImageFilter	done	itk_filter::binary_min_max_curvature_flow	2D and 3D
+CurvatureFlowImageFilter	done	itk_filter::curvature_flow	f32 result
+MinMaxCurvatureFlowImageFilter	done	itk_filter::min_max_curvature_flow	2D and 3D
+BinaryGeneratorImageFilter	skip	pipeline plumbing; use iterators over Image::data	
+BoxImageFilter	skip	base class of neighbourhood filters	
+CastImageFilter	done	itk_core::Image::cast (existing)	rounds and saturates; ITK truncates
+ImageBoundaryCondition	skip	C++ policy class; filters repeat the edge pixel	
+NeighborhoodOperatorImageFilter	done	itk_filter::neighborhood_operator	repeat-edge boundary only; f32 result
+NoiseImageFilter	done	itk_filter::noise	f32 result; one radius for all axes
+RecursiveSeparableImageFilter	skip	base class of the recursive Gaussian	
+TernaryGeneratorImageFilter	skip	pipeline plumbing	
+UnaryGeneratorImageFilter	skip	pipeline plumbing; use Image::map	

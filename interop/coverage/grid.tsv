@@ -1,0 +1,45 @@
+BSplineControlPointImageFilter	todo	needs B-spline control lattices	usually vector valued
+BSplineDownsampleImageFilter	todo	B-spline pyramid filters not ported	
+BSplineScatteredDataPointSetToImageFilter	skip	takes a point set; no meshes or point sets here	
+BSplineUpsampleImageFilter	todo	B-spline pyramid filters not ported	
+BinShrinkImageFilter	done	itk_filter::bin_shrink	existing function; compared in interop/grid.py
+ChangeInformationImageFilter	done	itk_filter::change_information	no start index, so no ChangeRegion or OutputOffset; UseReferenceImage is copying its values
+ConstantPadImageFilter	done	itk_filter::pad	existing function; compared in interop/grid.py
+CropImageFilter	done	itk_filter::crop	
+CyclicShiftImageFilter	done	itk_filter::cyclic_shift	
+ExpandImageFilter	partial	itk_filter::expand	linear and nearest interpolation only; integer results rounded, ITK truncates
+FlipImageFilter	done	itk_filter::flip_image	itk_filter::flip is the older pixel-only flip
+InterpolateImageFilter	partial	itk_filter::interpolate_images	linear only; no extrapolation to another dimension; integer results rounded, ITK truncates
+MirrorPadImageFilter	done	itk_filter::mirror_pad	decayed integer results rounded, ITK truncates
+OrientImageFilter	partial	itk_filter::orient_image	takes the three-letter codes; no DesiredCoordinateDirection matrix
+PadImageFilter	skip	base class of the padding filters	
+PadImageFilterBase	skip	base class of the padding filters	
+PasteImageFilter	done	itk_filter::paste, itk_filter::paste_constant	with DestinationSkipAxes
+PermuteAxesImageFilter	done	itk_filter::permute_axes	
+RegionOfInterestImageFilter	done	itk_filter::region_of_interest	existing function; compared in interop/grid.py
+ResampleImageFilter	partial	itk_filter::resample	existing function, not re-compared here; affine transforms, linear and nearest only
+ShrinkImageFilter	done	itk_filter::shrink	a tie between two pixels takes the higher; ITK lets rounding error choose
+SliceBySliceImageFilter	done	itk_filter::slice_by_slice	the inner filter is a closure
+TileImageFilter	done	itk_filter::tile	too many images for the layout is an error; ITK drops them
+WarpImageFilter	partial	itk_filter::warp	field given as one scalar image per component; output on the field grid only; integer results rounded
+WrapPadImageFilter	done	itk_filter::wrap_pad	
+ZeroFluxNeumannPadImageFilter	done	itk_filter::zero_flux_neumann_pad	
+GaborImageSource	done	itk_filter::gabor_image_source	
+GaussianImageSource	done	itk_filter::gaussian_image_source	integer results rounded, ITK truncates
+GenerateImageSource	skip	base class; the grid is an itk_core::Geometry	
+GridImageSource	partial	itk_filter::grid_image_source	default Gaussian kernel only; integer results rounded
+ParametricImageSource	skip	base class for optimisable sources	
+PhysicalPointImageSource	done	itk_filter::physical_point_image_source	one scalar image per component instead of a vector image
+BinaryContourImageFilter	done	itk_filter::binary_contour	
+ChangeLabelImageFilter	done	itk_filter::change_label	
+LabelContourImageFilter	done	itk_filter::label_contour	
+ScanlineFilterCommon	skip	internal helper	
+ComposeImageFilter	done	itk_filter::interleave	no vector pixels: the component is a new first axis; no complex output
+JoinImageFilter	partial	itk_filter::interleave	same buffer layout for scalar inputs of one type; not compared (not wrapped in Python)
+JoinSeriesImageFilter	done	itk_filter::join_series	
+LabelOverlayImageFilter	done	itk_filter::label_overlay	u8 grey; three scalar images; rounded, ITK truncates; default colour map only
+LabelToRGBImageFilter	done	itk_filter::label_to_rgb	three scalar images; default colour map only
+LabelMapOverlayImageFilter	todo	no label map type; label_overlay colours a label image	
+LabelMapContourOverlayImageFilter	todo	compose label_contour with label_overlay; no priority or dilation options	
+LabelMapToRGBImageFilter	todo	no label map type; label_to_rgb colours a label image	
+ContourExtractor2DImageFilter	partial	itk_filter::contour_extractor_2d	no LabelContours or region option; returns vertex lists

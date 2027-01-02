@@ -1,0 +1,26 @@
+# Compares itk-rust with the reference ITK (the `itk` Python package) on
+# synthetic data. See spec/interoperability.md.
+name: Interoperability
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: compare with ITK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -r interop/requirements.txt
+      - run: interop/run.sh "$RUNNER_TEMP/venv/bin/python"

@@ -5,6 +5,11 @@
 //! pyramid. The result maps points of the fixed image to the moving image, so
 //! it can be passed straight to `itk_filter::resample`.
 //!
+//! [`ImageRegistrationMethod`] is the fuller form, following ITK's v4
+//! framework: Mattes mutual information and other metrics, any
+//! [`ParametricTransform`](itk_core::registration_transform::ParametricTransform),
+//! and a choice of optimizers.
+//!
 //! ```no_run
 //! # fn load() -> itk_core::Image<f32> { unimplemented!() }
 //! let (fixed, moving) = (load(), load());
@@ -12,6 +17,26 @@
 //! println!("{:?}", result.transform.parameters());
 //! # Ok::<(), itk_core::Error>(())
 //! ```
+
+mod registration_method;
+mod registration_metric;
+mod registration_optimizer;
+mod registration_search;
+mod registration_smoothing;
+
+pub use registration_method::{
+    ImageRegistrationMethod, Optimizer, RegistrationSummary, ResolutionLevel, Sampling,
+    shrink_geometry,
+};
+pub use registration_metric::{ImageToImageMetric, MetricKind, MetricValue};
+pub use registration_optimizer::{
+    ExhaustiveOptimizer, ExhaustiveResult, FunctionObjective, GradientDescentOptimizer, LineSearch,
+    MetricObjective, Objective, OptimizationResult, RegularStepGradientDescentOptimizer,
+    ScalesEstimator, StopCondition,
+};
+pub use registration_search::{
+    AmoebaOptimizer, LbfgsOptimizer, OnePlusOneEvolutionaryOptimizer, PowellOptimizer,
+};
 
 use itk_core::interpolate::{Interpolation, sample};
 use itk_core::transform::{Affine, Transform, TransformKind};

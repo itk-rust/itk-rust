@@ -22,6 +22,9 @@ mod geometry;
 mod image;
 pub mod interpolate;
 mod pixel;
+pub mod registration_field;
+pub mod registration_interpolate;
+pub mod registration_transform;
 pub mod transform;
 
 pub use any::AnyImage;
