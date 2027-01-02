@@ -127,7 +127,7 @@ pub(crate) fn read(path: &Path) -> Result<AnyImage> {
 }
 
 /// Decodes 8-bit run-length encoding into gray levels, bottom row first. Pixels
-/// the encoding skips are black, as in ITK.
+/// the encoding skips are 0; ITK leaves them unset, so its value can be anything.
 fn run_length(
     reader: impl BufRead,
     width: usize,

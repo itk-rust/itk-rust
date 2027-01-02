@@ -252,7 +252,12 @@ for label, p in [("palette", bmp(rows(5, 3))), ("top down", bmp(rows(5, 3), heig
     read_ours("bmp " + label, p, want=as_uchar(p))
 rle = bytes([5, 7, 0, 0, 0, 3, 1, 2, 3, 0, 2, 9, 0, 0, 0, 2, 1, 0, 3, 4, 0, 1])
 p = bmp(rle, compression=1)
-read_ours("bmp run length", p, want=as_uchar(p))
+# Top row first: palette index v is gray 255 - v. The data skips the first and
+# last pixels of the top row; they are 0 here, and unset in ITK.
+want = np.array([[0, 251, 251, 251, 0], [254, 253, 252, 246, 246], [248] * 5], np.uint8)
+got = read_ours("bmp run length", p, want=want)
+if got is not None:
+    c.compare("bmp run length where ITK sets it", got, as_uchar(p), region=want != 0, geometry=False, tag=p.name)
 # ITK reads the palette of the later headers from the wrong place, and gives
 # zeros; the gray levels here are those of the palette.
 for header in [12, 108, 124]:
