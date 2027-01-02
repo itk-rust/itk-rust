@@ -13,7 +13,7 @@ keywords = ["itk", "dicom", "medical", "imaging"]
 categories = ["science", "parser-implementations"]
 
 [dependencies]
-itk-core = { version = "0.1.0", path = "../itk-core" }
+itk-core = { version = "0.1.1", path = "../itk-core" }
 dicom-core = "0.10"
 dicom-dictionary-std = "0.10"
 dicom-object = "0.10"

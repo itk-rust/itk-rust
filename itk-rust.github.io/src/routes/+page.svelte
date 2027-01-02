@@ -32,7 +32,7 @@ itk filter gaussian head.nii.gz smooth.nrrd --sigma 1`;
       <a class="call" href="/docs/quickstart/">Quick start</a>
       <a href={REPO}>Source on GitHub</a>
     </p>
-    <p class="release">Version 0.1.0. <a href="/docs/install/">Install options</a></p>
+    <p class="release">Version 0.1.1. <a href="/docs/install/">Install options</a></p>
   </section>
 
   <section>

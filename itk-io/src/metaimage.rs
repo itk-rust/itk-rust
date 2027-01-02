@@ -22,6 +22,36 @@ const TYPES: [(&str, PixelType); 8] = [
     ("MET_DOUBLE", PixelType::F64),
 ];
 
+/// The fields that are read here.
+const FIELDS: [&str; 18] = [
+    "BinaryData",
+    "BinaryDataByteOrderMSB",
+    "CompressedData",
+    "DimSize",
+    "ElementByteOrderMSB",
+    "ElementDataFile",
+    "ElementNumberOfChannels",
+    "ElementSize",
+    "ElementSpacing",
+    "ElementType",
+    "HeaderSize",
+    "NDims",
+    "Offset",
+    "Orientation",
+    "Origin",
+    "Position",
+    "Rotation",
+    "TransformMatrix",
+];
+
+/// Whether a word could be what a field is set to: a number or a boolean.
+fn is_value(word: &str) -> bool {
+    word.parse::<f64>().is_ok()
+        || ["true", "false", "t", "f"]
+            .iter()
+            .any(|b| word.eq_ignore_ascii_case(b))
+}
+
 pub fn read(path: &Path) -> Result<AnyImage> {
     let mut reader = BufReader::new(File::open(path)?);
     let mut used = 0;
@@ -29,7 +59,20 @@ pub fn read(path: &Path) -> Result<AnyImage> {
     let data_file = loop {
         let line = raw::header_line(&mut reader, &mut used)?
             .ok_or_else(|| Error::format("MetaImage header has no ElementDataFile"))?;
-        let Some((key, value)) = line.split_once('=') else {
+        // MetaIO takes `:` as well as `=`.
+        let Some((key, value)) = line.split_once(['=', ':']) else {
+            // ITK writes a metadata value of several lines as it is, and passes
+            // over such lines. A field name followed by nothing but a value has
+            // lost its separator, and ignoring that would lose the field.
+            let mut words = line.split_whitespace();
+            if let Some(word) = words.next().filter(|w| FIELDS.contains(w)) {
+                let mut rest = words.peekable();
+                if rest.peek().is_some() && rest.all(is_value) {
+                    return Err(Error::format(format!(
+                        "MetaImage field {word} has no = or :"
+                    )));
+                }
+            }
             continue;
         };
         let (key, value) = (key.trim().to_string(), value.trim().to_string());
@@ -43,7 +86,8 @@ pub fn read(path: &Path) -> Result<AnyImage> {
             .iter()
             .find_map(|n| fields.get(*n).map(String::as_str))
     };
-    let flag = |names: &[&str]| get(names).is_some_and(|v| v.eq_ignore_ascii_case("true"));
+    // As MetaIO reads a boolean: True, T, and 1 are all true.
+    let flag = |names: &[&str]| get(names).is_some_and(|v| v.starts_with(['T', 't', '1']));
 
     if get(&["ElementNumberOfChannels"]).is_some_and(|v| v != "1") {
         return Err(Error::unsupported("multi-component pixels"));
@@ -51,7 +95,7 @@ pub fn read(path: &Path) -> Result<AnyImage> {
     if get(&["HeaderSize"]).is_some_and(|v| v != "0") {
         return Err(Error::unsupported("MetaImage HeaderSize"));
     }
-    if get(&["BinaryData"]).is_some_and(|v| v.eq_ignore_ascii_case("false")) {
+    if get(&["BinaryData"]).is_some() && !flag(&["BinaryData"]) {
         return Err(Error::unsupported("text MetaImage data"));
     }
     let ndim: usize = get(&["NDims"])
@@ -73,10 +117,12 @@ pub fn read(path: &Path) -> Result<AnyImage> {
     if let Some(v) = get(&["TransformMatrix", "Rotation", "Orientation"]) {
         // The file lists the direction of axis 0, then of axis 1, and so on.
         let columns = raw::numbers::<f64>(v, ndim * ndim, "TransformMatrix")?;
-        let rows: Vec<f64> = (0..ndim * ndim)
+        let mut rows: Vec<f64> = (0..ndim * ndim)
             .map(|k| columns[(k % ndim) * ndim + k / ndim])
             .collect();
-        geometry = geometry.with_direction(&rows)?;
+        let mut spacing = geometry.spacing().to_vec();
+        raw::unit_columns(&mut spacing, &mut rows)?;
+        geometry = geometry.with_spacing(&spacing)?.with_direction(&rows)?;
     }
     let element = get(&["ElementType"]).ok_or_else(|| Error::format("no ElementType"))?;
     let pixel_type = TYPES
@@ -96,7 +142,7 @@ pub fn read(path: &Path) -> Result<AnyImage> {
     } else if data_file == "LIST" || data_file.contains('%') {
         Err(Error::unsupported("MetaImage data split across files"))
     } else {
-        let file = File::open(raw::detached_path(path, &data_file)?)?;
+        let file = raw::open_detached(path, &data_file)?;
         raw::read_pixels(file, compression, pixel_type, big_endian, geometry)
     }
 }

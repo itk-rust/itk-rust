@@ -89,6 +89,37 @@ fn dicom_series_in_and_out() {
     s.ok("fake chest-ct @series --size 32,32,8 --dicom");
     assert!(s.ok("info @series").contains("size:      32 32 8"));
     s.ok("convert @series @volume.nii.gz");
+
+    // With a second series beside the first, one has to be named.
+    s.ok("fake chest-ct @other --size 16,16,4 --dicom");
+    for slice in std::fs::read_dir(s.0.join("other")).unwrap() {
+        let path = slice.unwrap().path();
+        let name = format!("other-{}", path.file_name().unwrap().to_str().unwrap());
+        std::fs::rename(&path, s.0.join("series").join(name)).unwrap();
+    }
+    let error = s.run("info @series").unwrap_err().to_string();
+    let (_, listed) = error.split_once("choose one of ").unwrap();
+    let uids: Vec<&str> = listed.split(", ").collect();
+    assert_eq!(uids.len(), 2, "{error}");
+    let sizes: Vec<String> = uids
+        .iter()
+        .map(|uid| s.ok(&format!("info @series --series {uid}")))
+        .collect();
+    assert_ne!(sizes[0], sizes[1]);
+    s.ok(&format!("convert @series @chosen.nii --series {}", uids[0]));
+    for (input, expected) in [
+        ("series", "no matching DICOM images"),
+        ("volume.nii.gz", "not a file"),
+        ("absent", "absent"),
+    ] {
+        let line = format!("info @{input} --series 2.25.1");
+        let error = s.run(&line).unwrap_err().to_string();
+        assert!(error.contains(expected), "{error}");
+        assert!(
+            error.contains(&s.0.join(input).display().to_string()),
+            "{error}"
+        );
+    }
 }
 
 #[test]
@@ -110,6 +141,30 @@ fn errors_are_reported() {
     s.ok("fake checkerboard @c.png");
     assert!(s.run("fake checkerboard @c.png --labels @l.nrrd").is_err());
     assert!(s.run("fake head-ct @h.nrrd --size 4,4").is_err());
+}
+
+#[test]
+fn a_bare_subcommand_prints_its_help_and_succeeds() {
+    let run = |arguments: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_itk-cli"))
+            .args(arguments)
+            .output()
+            .unwrap()
+    };
+    for command in ["fake", "filter", "segment"] {
+        let (bare, help) = (run(&[command]), run(&[command, "--help"]));
+        assert!(bare.status.success(), "{command}");
+        assert!(bare.stderr.is_empty(), "{command}");
+        assert_eq!(bare.stdout, help.stdout, "{command}");
+        assert!(
+            String::from_utf8(bare.stdout)
+                .unwrap()
+                .contains(&format!("Usage: itk {command}"))
+        );
+    }
+    // A command that is only half there is still a mistake.
+    assert!(!run(&["fake", "sphere"]).status.success());
+    assert!(!run(&["filter", "median"]).status.success());
 }
 
 #[test]

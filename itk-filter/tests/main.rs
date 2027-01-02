@@ -111,6 +111,53 @@ fn derivatives_use_physical_units() {
     assert_eq!(laplacian(&square).unwrap().get(&[3, 2]), Some(0.5));
 }
 
+/// An image larger than one share of the work, checked pixel by pixel against
+/// the definition.
+#[test]
+fn a_median_shared_between_processors_is_the_same_median() {
+    let geometry = Geometry::new(&[67, 53, 11]).unwrap();
+    let image = Image::from_fn(geometry, |i| {
+        ((i[0] * 7919 + i[1] * 104_729 + i[2] * 1_299_709) % 251) as u8
+    })
+    .unwrap();
+    let filtered = median(&image, 1).unwrap();
+    let size = image.geometry().size4();
+    for (offset, &value) in filtered.data().iter().enumerate() {
+        let index = image.geometry().index_of(offset);
+        let mut window = Vec::new();
+        for k in 0..27usize {
+            let step = [k % 3, k / 3 % 3, k / 9];
+            let at: Vec<usize> = (0..3)
+                .map(|a| (index[a] + step[a]).saturating_sub(1).min(size[a] - 1))
+                .collect();
+            window.push(image.get(&at).unwrap());
+        }
+        window.sort_unstable();
+        assert_eq!(value, window[13], "{index:?}");
+    }
+}
+
+#[test]
+fn infinities_go_to_the_ends_even_around_one_value() {
+    let geometry = Geometry::new(&[4, 1]).unwrap();
+    let values = [5.0f32, f32::INFINITY, f32::NEG_INFINITY, f32::NAN];
+    let image = Image::new(geometry, values.to_vec()).unwrap();
+    let out = rescale_intensity(&image, 10.0f32, 20.0f32);
+    assert_eq!(out.data()[..3], [10.0, 20.0, 10.0]);
+    assert!(out.data()[3].is_nan());
+}
+
+/// As ITK's `BinShrinkImageFilter`: a half goes up, below zero too.
+#[test]
+fn shrinking_rounds_halves_upwards() {
+    let geometry = Geometry::new(&[6, 1]).unwrap();
+    let image = Image::new(geometry, vec![-3i16, -2, -2, -3, 2, 3]).unwrap();
+    let small = bin_shrink(&image, &[2, 1]).unwrap();
+    assert_eq!(small.data(), [-2, -2, 3]);
+    let halves = bin_shrink(&image.cast::<f32>(), &[2, 1]).unwrap();
+    assert_eq!(halves.data(), [-2.5, -2.5, 2.5]);
+}
+
 #[test]
 fn geometry_filters_keep_physical_positions() {
     let image = ramp(&[6, 5, 4]);

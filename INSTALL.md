@@ -1,23 +1,24 @@
 # Install
 
-| channel | 0.1.0 |
-| ------- | ----- |
-| Cargo | available |
-| Chocolatey, Winget | submitted, waiting for their reviewers |
-| Homebrew, Scoop, APT | not yet available |
+| channel | status |
+| ------- | ------ |
+| Cargo | 0.1.1 |
+| Homebrew | 0.1.1 |
+| Chocolatey, Winget | 0.1.0 submitted, waiting for their reviewers |
+| Scoop, APT | not yet available |
 
 ## The command
 
 ```sh
 cargo install itk                      # any platform with Rust 1.99 or later
 brew install itk-rust/tap/itk          # macOS and Linux
-sudo apt install itk                   # Debian and Ubuntu, after adding our repository
+sudo apt install itk                   # Debian and Ubuntu: not yet available
 ```
 
 ```powershell
 choco install itk                      # Windows
 winget install itk-rust.itk            # Windows
-scoop bucket add itk-rust https://github.com/itk-rust/scoop-bucket
+scoop bucket add itk-rust https://github.com/itk-rust/scoop-bucket   # not yet available
 scoop install itk-rust/itk             # Windows
 ```
 
@@ -32,8 +33,9 @@ keep both installed at once; use `cargo install itk` if you need both.
 
 ### APT (Debian and Ubuntu, amd64 and arm64)
 
-`apt install itk` works after you add the project's signed repository. The
-package is not part of Debian or Ubuntu themselves.
+Not yet available: the repository is not online. Once it is, `apt install itk`
+will work after you add the project's signed repository. The package is not part
+of Debian or Ubuntu themselves.
 
 ```sh
 sudo install -d -m 0755 /etc/apt/keyrings

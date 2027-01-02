@@ -85,6 +85,45 @@ fn a_missing_slice_is_an_error_not_a_wrong_volume() {
     assert!(error.contains("uneven slice spacing"), "{error}");
 }
 
+/// A stack of axial slices 5 mm apart, each moved `lean` degrees to one side
+/// of the slice normal.
+fn leaning(scratch: &Scratch, lean: f64) -> itk_core::Result<itk_core::AnyImage> {
+    use dicom_core::{DataElement, PrimitiveValue, VR};
+    use dicom_dictionary_std::tags;
+    let geometry = itk_core::Geometry::new(&[2, 2, 20])
+        .unwrap()
+        .with_spacing(&[1.0, 1.0, 5.0])
+        .unwrap();
+    let image = itk_core::Image::filled(geometry, 0i16).unwrap();
+    write_series(&scratch.0, &image, &SeriesInfo::default()).unwrap();
+    for entry in std::fs::read_dir(&scratch.0).unwrap() {
+        let path = entry.unwrap().path();
+        let mut object = dicom_object::open_file(&path).unwrap();
+        let position = object.element(tags::IMAGE_POSITION_PATIENT).unwrap();
+        let z: f64 = position.to_multi_float64().unwrap()[2];
+        let y = z * lean.to_radians().tan();
+        object.put(DataElement::new(
+            tags::IMAGE_POSITION_PATIENT,
+            VR::DS,
+            PrimitiveValue::from(format!("0\\{y:.4}\\{z}")),
+        ));
+        object.write_to_file(&path).unwrap();
+    }
+    read_series(&scratch.0, None)
+}
+
+#[test]
+fn a_gantry_tilt_is_refused_however_small() {
+    for lean in [0.5, 2.0, -2.0, 20.0] {
+        let scratch = Scratch::new("tilt");
+        let error = leaning(&scratch, lean).unwrap_err().to_string();
+        assert!(error.contains("tilted"), "{lean}: {error}");
+    }
+    // Within what rounding explains.
+    let scratch = Scratch::new("upright");
+    assert!(leaning(&scratch, 0.05).is_ok());
+}
+
 #[test]
 fn two_series_need_a_choice() {
     let scratch = Scratch::new("two");
@@ -251,6 +290,44 @@ fn structure_the_parser_would_misread_is_refused() {
 }
 
 #[test]
+fn a_number_cannot_be_declared_a_sequence() {
+    // (0028,0106) is US or SS by the pixels. Once they are signed, the parser
+    // reads it as numbers whatever the file says, and would fall out of step
+    // with a check that walked it as a sequence.
+    for body in [
+        &b"\x28\0\x03\x01US\x02\0\x01\0\x28\0\x06\x01SQ\0\0\x08\0\0\0\xfe\xff\0\xe0\0\0\0\0"[..],
+        &b"\x28\0\x06\x01SQ\0\0\xff\xff\xff\xff\xfe\xff\xdd\xe0\0\0\0\0"[..],
+    ] {
+        let error = refusal(body);
+        assert!(error.contains("declared as a sequence"), "{error}");
+    }
+}
+
+#[test]
+fn a_compressed_file_of_another_series_does_not_block_the_chosen_one() {
+    let scratch = Scratch::new("jpeg");
+    write_series(&scratch.0, &volume(3), &SeriesInfo::default()).unwrap();
+    let jpeg = "1.2.840.10008.1.2.4.50";
+    let body = b"\x20\0\x0e\0UI\x06\x002.25.9\xe0\x7f\x10\0OB\0\0\xff\xff\xff\xff";
+    std::fs::write(scratch.0.join("scout.dcm"), raw_file(jpeg, body)).unwrap();
+
+    let error = read_series(&scratch.0, None).unwrap_err().to_string();
+    assert!(error.contains("2 series"), "{error}");
+    let uid = error
+        .split([' ', ','])
+        .find(|w| w.starts_with("2.25.") && *w != "2.25.9")
+        .unwrap();
+    assert!(read_series(&scratch.0, Some(uid)).is_ok());
+    for error in [
+        read_series(&scratch.0, Some("2.25.9")).unwrap_err(),
+        read_file(scratch.0.join("scout.dcm")).unwrap_err(),
+    ] {
+        assert!(matches!(error, itk_core::Error::Unsupported(_)), "{error}");
+        assert!(error.to_string().contains("scout.dcm"), "{error}");
+    }
+}
+
+#[test]
 fn nesting_without_end_is_refused() {
     let level = b"\x08\0\x40\x11SQ\0\0\xff\xff\xff\xff\xfe\xff\0\xe0\xff\xff\xff\xff";
     let error = refusal(&level.repeat(100));
@@ -406,6 +483,59 @@ fn decimal(
 }
 
 #[test]
+fn a_rounded_orientation_is_made_exact() {
+    use dicom_dictionary_std::tags;
+    let scratch = Scratch::new("rounded");
+    let image = frames(
+        &scratch,
+        [decimal(
+            tags::IMAGE_ORIENTATION_PATIENT,
+            "-0.6874\\0.0522\\-0.7244\\-0.7259\\-0.0184\\0.6876",
+        )],
+    )
+    .unwrap();
+    let d = image.geometry().direction();
+    for a in 0..3 {
+        for b in 0..3 {
+            let dot: f64 = (0..3).map(|r| d[r * 3 + a] * d[r * 3 + b]).sum();
+            let expected = f64::from(u8::from(a == b));
+            assert!((dot - expected).abs() < 1e-12, "{a} {b} {dot}");
+        }
+    }
+}
+
+#[test]
+fn a_series_cannot_be_written_from_sheared_axes() {
+    let scratch = Scratch::new("shear");
+    let geometry = itk_core::Geometry::new(&[2, 2, 2])
+        .unwrap()
+        .with_direction(&[1.0, 0.0, 0.0, 0.0, 1.0, 0.3, 0.0, 0.0, 1.0])
+        .unwrap();
+    let image = itk_core::Image::filled(geometry, 0i16).unwrap();
+    let error = write_series(&scratch.0, &image, &SeriesInfo::default()).unwrap_err();
+    assert!(error.to_string().contains("perpendicular"), "{error}");
+}
+
+#[test]
+fn orientation_must_be_two_perpendicular_unit_vectors() {
+    use dicom_dictionary_std::tags;
+    let scratch = Scratch::new("cosines");
+    let turned = |value| frames(&scratch, [decimal(tags::IMAGE_ORIENTATION_PATIENT, value)]);
+    // Rounded to a few places is still an orientation.
+    assert!(turned("0.707\\0.707\\0\\-0.707\\0.707\\0").is_ok());
+    assert!(turned("0.577\\0.577\\0.577\\-0.707\\0.707\\0").is_ok());
+    for value in [
+        "1\\0\\8\\0\\1\\0",
+        "2\\0\\0\\0\\1\\0",
+        "1\\0\\0\\0.6\\0.8\\0",
+        "0\\0\\0\\0\\0\\0",
+    ] {
+        let error = turned(value).unwrap_err().to_string();
+        assert!(error.contains("ImageOrientationPatient"), "{error}");
+    }
+}
+
+#[test]
 fn a_negative_frame_spacing_runs_against_the_slice_normal() {
     use dicom_dictionary_std::tags;
     let scratch = Scratch::new("backwards");
@@ -462,6 +592,16 @@ fn a_volume_takes_its_place_from_its_detector() {
     let image = read_file(&path).unwrap();
     assert_eq!(image.geometry().origin(), [7.0, 8.0, 9.0]);
     assert_eq!(image.geometry().direction_at(2, 1), -1.0);
+}
+
+#[test]
+fn an_empty_slice_thickness_is_the_same_as_none() {
+    use dicom_dictionary_std::tags;
+    let scratch = Scratch::new("empty");
+    let image = frames(&scratch, [decimal(tags::SLICE_THICKNESS, "")]).unwrap();
+    assert_eq!(image.geometry().spacing()[2], 1.0);
+    // An empty position is not the origin.
+    assert!(frames(&scratch, [decimal(tags::IMAGE_POSITION_PATIENT, "")]).is_err());
 }
 
 #[test]

@@ -8,7 +8,7 @@ use crate::statistics;
 /// The range is that of the finite values, so that one infinite pixel does not
 /// flatten the rest: infinities go to the ends of the output range, and NaN
 /// stays NaN, or 0 in an integer type. ITK's filter includes infinities in the
-/// range.
+/// range. Integer results are rounded to nearest; ITK truncates them.
 #[must_use]
 pub fn rescale_intensity<T: Pixel, U: Pixel>(image: &Image<T>, minimum: U, maximum: U) -> Image<U> {
     let (low, high) = image
@@ -31,8 +31,13 @@ fn window<T: Pixel, U: Pixel>(
 ) -> Image<U> {
     let width = high - low;
     image.map(|v| {
+        let v = v.to_f64();
         let t = if width > 0.0 {
-            ((v.to_f64() - low) / width).clamp(0.0, 1.0)
+            ((v - low) / width).clamp(0.0, 1.0)
+        } else if v.is_nan() {
+            v
+        } else if v > high {
+            1.0
         } else {
             0.0
         };
@@ -41,7 +46,8 @@ fn window<T: Pixel, U: Pixel>(
 }
 
 /// The radiology window: values within `center ± width/2` map linearly onto the
-/// output range, and values outside it saturate.
+/// output range, and values outside it saturate. Integer results are rounded to
+/// nearest; ITK's `IntensityWindowingImageFilter` truncates them.
 ///
 /// # Errors
 ///

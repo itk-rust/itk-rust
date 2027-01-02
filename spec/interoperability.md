@@ -24,6 +24,13 @@ the cases above, but files from other software can be.
 | neither set | index axes are RAS | index axes are LPS: x and y point the other way |
 | `sform` column lengths differ from `pixdim` | spacing from `sform` | spacing from `pixdim` |
 | `scl_slope` is 0 and `scl_inter` is not | no scaling, as the standard says | adds `scl_inter` |
+| `pixdim` negative, which the standard does not allow | its size is used | the axis is also reversed |
+| `sform` with shear | read, with axes that are not perpendicular | refused |
+| a fourth or later dimension of size 1 | a fourth dimension is kept | dropped, giving 3D |
+
+A MetaImage `TransformMatrix` whose columns are not unit vectors is read with
+their lengths moved into the spacing, so pixels stay put. ITK keeps the matrix
+as written.
 
 ## Where DICOM reading differs from ITK
 
@@ -33,6 +40,33 @@ the cases above, but files from other software can be.
 | only `ImagerPixelSpacing` on a CT object | uses it | 1 |
 | `MONOCHROME1` | stored values, so a viewer shows it inverted | negates the values |
 | RT dose | scaled to dose units | stored integers |
+| orientation more than 0.002 from perpendicular unit vectors | refused | normalised and read |
+| series with a gantry tilt | refused | read as if not tilted |
+
+PNG spacing is exchanged with ITK in both directions. A `sBIT` chunk is not
+applied, so samples come back as stored; ITK shifts them down.
+
+## Filters and segmentation
+
+Compared on random oblique 2D and 3D images of `u8`, `i16`, `u16`, and
+`f32`. Crop, shrink, median, Laplacian, connected components, region growing,
+binary morphology with a ball of radius 1 to 3, hole filling, label overlap,
+and statistics agree. Mean, window, rescale, and linear resampling agree apart
+from the rounding below. These differ on purpose:
+
+| operation | `itk` (this project) | ITK 5.4.8 |
+| --------- | -------------------- | --------- |
+| flip | reverses pixels, grid unchanged | `FlipImageFilter` moves the grid |
+| slice of an oblique volume | origin is the slice's first pixel, along the kept axes | origin is the volume's |
+| projection | drops the axis | keeps it, with size 1 |
+| gradient at the border | one-sided difference | repeats the edge pixel |
+| resample past the old edge | repeats the edge | default value |
+| mean, window, rescale, resample of an integer image | rounds to nearest | truncates, so values can be 1 lower in size |
+| Otsu | class means from the pixel values; marks the brighter class | means from bin centres; marks the darker class |
+
+The two Otsu thresholds are reported differently and can part a few pixels
+differently. In 192 random images, ITK's split never separated the classes
+better than ours.
 
 This was a one-off run, not part of CI. Compressed DICOM, files from scanners,
 and Windows and Linux hosts were not covered.

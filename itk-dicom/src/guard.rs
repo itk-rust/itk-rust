@@ -29,6 +29,9 @@ const SEQUENCE_END: Tag = Tag(0xFFFE, 0xE0DD);
 const PIXEL_DATA: Tag = Tag(0x7FE0, 0x0010);
 const GROUP_LENGTH: Tag = Tag(0x0002, 0x0000);
 const TRANSFER_SYNTAX: Tag = Tag(0x0002, 0x0010);
+const SERIES_UID: Tag = Tag(0x0020, 0x000E);
+/// Compressed as a whole, so its elements cannot be walked.
+const DEFLATED: &str = "1.2.840.10008.1.2.1.99";
 
 /// The deepest nesting accepted. Real objects stay within a handful.
 const DEPTH_LIMIT: usize = 64;
@@ -58,6 +61,8 @@ struct Walker {
     position: u64,
     length: u64,
     encoding: Encoding,
+    /// The series instance UID of the data set, once passed.
+    series: Option<String>,
 }
 
 impl Walker {
@@ -163,18 +168,21 @@ fn misplaced() -> Error {
     Error::format("a DICOM item or delimiter is out of place")
 }
 
+/// Whether an element is US or SS depending on the pixels. After signed pixel
+/// representation the parser reads it as SS, whatever the file calls it.
+fn is_signed_or_not(tag: Tag) -> bool {
+    StandardDataDictionary
+        .by_tag(tag)
+        .is_some_and(|entry| matches!(entry.vr(), VirtualVr::Xs))
+}
+
 /// The size of the numbers in a value, which its length must be a multiple of.
 fn width(tag: Tag, vr: VR) -> u32 {
-    // Elements that are US or SS depending on the pixels are read as numbers
-    // whatever the file calls them.
-    let either = StandardDataDictionary
-        .by_tag(tag)
-        .is_some_and(|entry| matches!(entry.vr(), VirtualVr::Xs));
     match vr {
         VR::FD | VR::OD | VR::SV | VR::OV | VR::UV => 8,
         VR::AT | VR::UL | VR::SL | VR::FL | VR::OF | VR::OL => 4,
         VR::US | VR::SS | VR::OW => 2,
-        _ if either => 2,
+        _ if is_signed_or_not(tag) => 2,
         _ => 1,
     }
 }
@@ -216,8 +224,10 @@ fn meta(walker: &mut Walker) -> Result<String> {
         .to_string())
 }
 
-/// Checks a DICOM Part 10 file, and that its pixels are not compressed.
-pub fn check(path: &Path) -> Result<()> {
+/// Checks a DICOM Part 10 file, and that its pixels are not compressed. For a
+/// compressed one, `series` is set to its series instance UID if that can be
+/// told, so that a file of another series need not stop a directory being read.
+pub fn check(path: &Path, series: &mut Option<String>) -> Result<()> {
     let file = File::open(path)?;
     let length = file.metadata()?.len();
     let mut walker = Walker {
@@ -225,6 +235,7 @@ pub fn check(path: &Path) -> Result<()> {
         position: 0,
         length,
         encoding: META,
+        series: None,
     };
     // The magic code follows a 128 byte preamble, which some files omit.
     if &walker.read::<4>()? != b"DICM" {
@@ -257,6 +268,13 @@ pub fn check(path: &Path) -> Result<()> {
             big_endian: true,
         },
         _ => {
+            if syntax != DEFLATED {
+                // The parser never sees this file: walk it, as far as its
+                // pixels, only to learn which series it belongs to.
+                walker.encoding = META;
+                let _ = data_set(&mut walker);
+                *series = walker.series;
+            }
             return Err(Error::unsupported(format!(
                 "compressed DICOM (transfer syntax {syntax}); decompress it first"
             )));
@@ -321,6 +339,10 @@ fn data_set(walker: &mut Walker) -> Result<()> {
                     "compressed pixel data in an uncompressed DICOM file",
                 ));
             }
+            // Read as numbers by the parser, so never a sequence.
+            if is_signed_or_not(tag) && (vr == VR::SQ || length == UNDEFINED) {
+                return Err(Error::format("a DICOM number is declared as a sequence"));
+            }
             if length == UNDEFINED {
                 levels.push(Level {
                     sequence: true,
@@ -334,6 +356,14 @@ fn data_set(walker: &mut Walker) -> Result<()> {
                 });
             } else if length % width(tag, vr) != 0 {
                 return Err(Error::format("a DICOM number has an impossible length"));
+            } else if tag == SERIES_UID && levels.is_empty() && length <= 128 {
+                walker.fits(length, limit)?;
+                let mut uid = Vec::new();
+                for _ in 0..length {
+                    uid.push(walker.read::<1>()?[0]);
+                }
+                let uid = String::from_utf8_lossy(&uid);
+                walker.series = Some(uid.trim_end_matches(['\0', ' ']).to_string());
             } else {
                 walker.skip(length, limit)?;
             }

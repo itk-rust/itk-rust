@@ -445,7 +445,7 @@ dependencies = [
 
 [[package]]
 name = "itk"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "itk-cli",
  "itk-core",
@@ -459,7 +459,7 @@ dependencies = [
 
 [[package]]
 name = "itk-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clap",
  "itk-core",
@@ -472,11 +472,11 @@ dependencies = [
 
 [[package]]
 name = "itk-core"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "itk-dicom"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dicom-core",
  "dicom-dictionary-std",
@@ -486,21 +486,21 @@ dependencies = [
 
 [[package]]
 name = "itk-fake"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "itk-core",
 ]
 
 [[package]]
 name = "itk-filter"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "itk-core",
 ]
 
 [[package]]
 name = "itk-io"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flate2",
  "itk-core",
@@ -510,7 +510,7 @@ dependencies = [
 
 [[package]]
 name = "itk-registration"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "itk-core",
  "itk-filter",
@@ -518,7 +518,7 @@ dependencies = [
 
 [[package]]
 name = "itk-segmentation"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "itk-core",
  "itk-filter",

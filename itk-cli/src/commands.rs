@@ -38,14 +38,26 @@ fn list(values: &[f64]) -> String {
     v.join(" ")
 }
 
+/// Reads an image, or one named series of a DICOM directory.
+fn read_series_or(path: &Path, series: Option<&str>) -> Result<AnyImage> {
+    match series {
+        None => itk_io::read(path),
+        Some(uid) => itk_io::read_series(path, uid),
+    }
+}
+
 pub fn execute(cli: Cli, out: &mut impl Write) -> Result<()> {
     let Some(command) = cli.command else {
         write!(out, "{}", Cli::command().render_long_help())?;
         return Ok(());
     };
     match command {
-        Command::Info { input, stats } => {
-            let image = itk_io::read(input)?;
+        Command::Info {
+            input,
+            stats,
+            series,
+        } => {
+            let image = read_series_or(&input, series.as_deref())?;
             let g = image.geometry();
             let size: Vec<String> = g.size().iter().map(usize::to_string).collect();
             writeln!(out, "size:      {}", size.join(" "))?;
@@ -61,8 +73,12 @@ pub fn execute(cli: Cli, out: &mut impl Write) -> Result<()> {
                 writeln!(out, "sd:        {}", list(&[s.variance.sqrt()]))?;
             }
         }
-        Command::Convert { files, pixel_type } => {
-            let mut image = itk_io::read(&files.input)?;
+        Command::Convert {
+            files,
+            pixel_type,
+            series,
+        } => {
+            let mut image = read_series_or(&files.input, series.as_deref())?;
             if let Some(t) = pixel_type {
                 image = image.cast_to(t.parse()?);
             }

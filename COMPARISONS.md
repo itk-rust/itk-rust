@@ -13,6 +13,7 @@ library or a single static command for common tasks, with no C++ toolchain.
 **Use [dicom-rs](https://github.com/Enet4/dicom-rs)** for general DICOM work;
 `itk-dicom` is built on it.
 
-Known limits of 0.1.0: scalar pixels only; 1 to 4 dimensions; single-threaded;
+Known limits of 0.1.1: scalar pixels only; 1 to 4 dimensions; only the median
+filter and binary morphology use more than one processor;
 no compressed or enhanced multi-frame DICOM; no deformable registration; no
 `.hdr/.img` NIfTI pairs or NIfTI-2.

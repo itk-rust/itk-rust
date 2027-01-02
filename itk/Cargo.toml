@@ -35,14 +35,14 @@ full = ["io", "dicom", "filter", "segmentation", "registration", "fake"]
 all-features = true
 
 [dependencies]
-itk-core = { version = "0.1.0", path = "../itk-core" }
-itk-cli = { version = "0.1.0", path = "../itk-cli", optional = true }
-itk-dicom = { version = "0.1.0", path = "../itk-dicom", optional = true }
-itk-fake = { version = "0.1.0", path = "../itk-fake", optional = true }
-itk-filter = { version = "0.1.0", path = "../itk-filter", optional = true }
-itk-io = { version = "0.1.0", path = "../itk-io", optional = true, default-features = false }
-itk-registration = { version = "0.1.0", path = "../itk-registration", optional = true }
-itk-segmentation = { version = "0.1.0", path = "../itk-segmentation", optional = true }
+itk-core = { version = "0.1.1", path = "../itk-core" }
+itk-cli = { version = "0.1.1", path = "../itk-cli", optional = true }
+itk-dicom = { version = "0.1.1", path = "../itk-dicom", optional = true }
+itk-fake = { version = "0.1.1", path = "../itk-fake", optional = true }
+itk-filter = { version = "0.1.1", path = "../itk-filter", optional = true }
+itk-io = { version = "0.1.1", path = "../itk-io", optional = true, default-features = false }
+itk-registration = { version = "0.1.1", path = "../itk-registration", optional = true }
+itk-segmentation = { version = "0.1.1", path = "../itk-segmentation", optional = true }
 
 [[test]]
 name = "main"

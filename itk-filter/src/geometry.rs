@@ -1,6 +1,6 @@
 use itk_core::interpolate::{Interpolation, sample};
 use itk_core::transform::Affine;
-use itk_core::{Error, Geometry, Image, MAX_DIM, Pixel, Result};
+use itk_core::{Error, Geometry, Image, MAX_DIM, Pixel, PixelType, Result};
 
 /// The most pixels a filter will produce from a smaller image. A mistyped
 /// spacing or padding can otherwise ask for more memory than a machine has.
@@ -109,7 +109,7 @@ pub fn pad<T: Pixel>(
 }
 
 /// Mirrors the pixels along one axis. The grid stays where it is, so anatomy is
-/// mirrored in physical space.
+/// mirrored in physical space. ITK's `FlipImageFilter` moves the grid instead.
 ///
 /// # Errors
 ///
@@ -129,7 +129,8 @@ pub fn flip<T: Pixel>(image: &Image<T>, axis: usize) -> Result<Image<T>> {
 }
 
 /// Downsamples by averaging blocks of `factors` pixels. Incomplete blocks at
-/// the far edge are dropped.
+/// the far edge are dropped. An integer mean is rounded to nearest, a half
+/// upwards, as ITK's `BinShrinkImageFilter` does.
 ///
 /// # Errors
 ///
@@ -163,7 +164,12 @@ pub fn bin_shrink<T: Pixel>(image: &Image<T>, factors: &[usize]) -> Result<Image
             }
             sum += image.data()[offset].to_f64();
         }
-        T::from_f64(sum / block as f64)
+        let mean = sum / block as f64;
+        // ITK rounds a half upwards, below zero too.
+        match T::TYPE {
+            PixelType::F32 | PixelType::F64 => T::from_f64(mean),
+            _ => T::from_f64((mean + 0.5).floor()),
+        }
     })
 }
 
@@ -207,7 +213,9 @@ fn insert(index: [usize; MAX_DIM], axis: usize, value: usize) -> [usize; MAX_DIM
     full
 }
 
-/// One slice, with the dimension reduced by one.
+/// One slice, with the dimension reduced by one. The origin is where the
+/// slice's first pixel is, along the kept axes; ITK's `ExtractImageFilter` keeps
+/// the volume's origin, so the two differ for oblique volumes.
 ///
 /// # Errors
 ///
@@ -248,7 +256,8 @@ pub fn maximum_intensity_projection<T: Pixel>(image: &Image<T>, axis: usize) -> 
 
 /// Samples `image` onto `reference`'s grid. `transform` maps output points to
 /// input points, as in ITK's `ResampleImageFilter`. Points outside the input
-/// get `default_value`.
+/// get `default_value`. Integer results are rounded to nearest, where ITK
+/// truncates them.
 ///
 /// # Errors
 ///
@@ -274,6 +283,8 @@ pub fn resample<T: Pixel>(
 }
 
 /// Resamples to a new spacing, keeping the origin, direction, and physical extent.
+/// Where the new grid reaches past the old one, the edge is repeated; ITK's
+/// `ResampleImageFilter` would give its default value there.
 ///
 /// # Errors
 ///

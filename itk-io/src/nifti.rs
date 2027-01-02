@@ -182,10 +182,13 @@ pub fn read(path: &Path) -> Result<AnyImage> {
         return Err(Error::format("NIfTI orientation matrix is degenerate"));
     }
 
-    // A 2D image tilted out of the x-y plane keeps its geometry as a 3D slab.
+    // A 1D or 2D image tilted out of its axes keeps its geometry as a 3D slab.
     let mut size = size;
-    if ndim == 2 && (m[2][0].abs() > 1e-6 || m[2][1].abs() > 1e-6 || o[2].abs() > 1e-6) {
-        size.push(1);
+    let tilted = ndim < 3
+        && (ndim..3)
+            .any(|r| o[r].abs() > 1e-6 || (0..ndim).any(|c| m[r][c].abs() > 1e-6 * norm[c]));
+    if tilted {
+        size.resize(3, 1);
         ndim = 3;
     }
 
@@ -340,6 +343,20 @@ pub fn write(path: &Path, image: &AnyImage) -> Result<()> {
         std::array::from_fn(|a| geometry.spacing().get(a).copied().unwrap_or(1.0));
     let origin: [f64; 3] =
         std::array::from_fn(|a| sign[a] * geometry.origin().get(a).copied().unwrap_or(0.0));
+
+    // Single precision holds less than an image can.
+    let fits = (0..3).all(|a| {
+        (spacing[a] as f32).is_normal()
+            && (origin[a] as f32).is_finite()
+            && (0..3).all(|r| ((rotation[r][a] * spacing[a]) as f32).is_finite())
+    }) && (n < 4
+        || ((geometry.spacing()[3] as f32).is_normal()
+            && (geometry.origin()[3] as f32).is_finite()));
+    if !fits {
+        return Err(Error::unsupported(
+            "NIfTI-1 stores geometry in single precision, which cannot hold this image's",
+        ));
+    }
 
     // A quaternion only describes rotations; a sheared grid relies on the sform.
     let orthonormal = (0..3).all(|a| {

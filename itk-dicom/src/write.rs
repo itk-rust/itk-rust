@@ -47,7 +47,8 @@ fn uid(seed: u128, label: &str) -> String {
 ///
 /// # Errors
 ///
-/// If the image is not 3D, is too large for DICOM, or cannot be written.
+/// If the image is not 3D, is too large for DICOM, has axes that are not
+/// perpendicular unit vectors, or cannot be written.
 pub fn write_series(
     directory: impl AsRef<Path>,
     image: &Image<i16>,
@@ -59,6 +60,20 @@ pub fn write_series(
             "DICOM series are written from 3D images",
         ));
     };
+    // A slice says nothing of shear, and the reader refuses a tilted stack.
+    let perpendicular = (0..3).all(|a| {
+        (0..3).all(|b| {
+            let dot: f64 = (0..3)
+                .map(|r| geometry.direction_at(r, a) * geometry.direction_at(r, b))
+                .sum();
+            (dot - f64::from(u8::from(a == b))).abs() <= 1e-3
+        })
+    });
+    if !perpendicular {
+        return Err(Error::unsupported(
+            "DICOM series are written from images whose axes are perpendicular unit vectors",
+        ));
+    }
     let side =
         |v: usize| u16::try_from(v).map_err(|_| Error::unsupported("DICOM slice is too large"));
     let (columns16, rows16) = (side(columns)?, side(rows)?);

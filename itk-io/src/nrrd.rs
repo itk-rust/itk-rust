@@ -12,7 +12,7 @@ use crate::WriteOptions;
 use crate::raw::{self, Compression};
 
 fn pixel_type(name: &str) -> Result<PixelType> {
-    Ok(match name {
+    Ok(match name.to_ascii_lowercase().as_str() {
         "signed char" | "int8" | "int8_t" => PixelType::I8,
         "uchar" | "unsigned char" | "uint8" | "uint8_t" => PixelType::U8,
         "short" | "short int" | "signed short" | "signed short int" | "int16" | "int16_t" => {
@@ -28,6 +28,51 @@ fn pixel_type(name: &str) -> Result<PixelType> {
         other => return Err(Error::unsupported(format!("NRRD type {other:?}"))),
     })
 }
+
+/// The field names NRRD defines. Another one may be a misspelling of one that
+/// places the image.
+const FIELDS: [&str; 40] = [
+    "axis maxs",
+    "axis mins",
+    "axismaxs",
+    "axismins",
+    "block size",
+    "blocksize",
+    "byte skip",
+    "byteskip",
+    "centerings",
+    "centers",
+    "content",
+    "data file",
+    "datafile",
+    "dimension",
+    "encoding",
+    "endian",
+    "kinds",
+    "labels",
+    "line skip",
+    "lineskip",
+    "max",
+    "measurement frame",
+    "min",
+    "number",
+    "old max",
+    "old min",
+    "oldmax",
+    "oldmin",
+    "sample units",
+    "sampleunits",
+    "sizes",
+    "space",
+    "space dimension",
+    "space directions",
+    "space origin",
+    "space units",
+    "spacings",
+    "thicknesses",
+    "type",
+    "units",
+];
 
 /// The signs that turn a NRRD space into LPS.
 fn to_lps(space: &str) -> Result<[f64; 3]> {
@@ -70,8 +115,24 @@ pub fn read(path: &Path) -> Result<AnyImage> {
         if line.starts_with('#') || line.contains(":=") {
             continue;
         }
-        if let Some((key, value)) = line.split_once(':') {
-            fields.insert(key.trim().to_ascii_lowercase(), value.trim().to_string());
+        let start = || line.chars().take(40).collect::<String>();
+        let Some((key, value)) = line.split_once(':') else {
+            return Err(Error::format(format!(
+                "NRRD header line {:?} has no colon",
+                start()
+            )));
+        };
+        let (key, value) = (key.trim().to_ascii_lowercase(), value.trim().to_string());
+        if !FIELDS.contains(&key.as_str()) {
+            return Err(Error::unsupported(format!("NRRD field {:?}", start())));
+        }
+        // The names of the files follow this one, to the end of the header.
+        let listed = matches!(key.as_str(), "data file" | "datafile") && value.starts_with("LIST");
+        if fields.insert(key, value).is_some() {
+            return Err(Error::format(format!("repeated NRRD field {:?}", start())));
+        }
+        if listed {
+            break;
         }
     }
     let get = |names: &[&str]| {
@@ -88,20 +149,43 @@ pub fn read(path: &Path) -> Result<AnyImage> {
         .ok_or_else(|| Error::unsupported("NRRD dimension must be 1 to 4"))?;
     let size = raw::numbers::<usize>(require("sizes")?, ndim, "sizes")?;
     let mut geometry = Geometry::new(&size)?;
-    // Any other kind of axis holds the components of a pixel, not positions.
-    let positional = |kind: &str| {
+    // Any other kind of axis holds the components of a pixel, not positions,
+    // unless there is only one of them.
+    let positional = |(axis, kind): (usize, &str)| {
+        let one = size.get(axis) == Some(&1);
         ["domain", "space", "time", "none", "???"]
             .iter()
             .any(|k| kind.eq_ignore_ascii_case(k))
+            || (one
+                && ["scalar", "stub"]
+                    .iter()
+                    .any(|k| kind.eq_ignore_ascii_case(k)))
     };
-    if get(&["kinds"]).is_some_and(|kinds| !kinds.split_ascii_whitespace().all(positional)) {
+    if get(&["kinds"])
+        .is_some_and(|kinds| !kinds.split_ascii_whitespace().enumerate().all(positional))
+    {
         return Err(Error::unsupported(
             "NRRD axes that are not space or time, such as vector components",
         ));
     }
     let pixel_type = pixel_type(require("type")?)?;
 
+    let bounds = |names: &[&str]| -> Result<Option<Vec<f64>>> {
+        let values = get(names)
+            .map(|text| raw::numbers::<f64>(text, ndim, names[0]))
+            .transpose()?;
+        // All "nan" says nothing.
+        Ok(values.filter(|v| v.iter().any(|x| x.is_finite())))
+    };
     if let Some(directions) = get(&["space directions"]) {
+        if bounds(&["spacings"])?.is_some()
+            || bounds(&["axis mins", "axismins"])?.is_some()
+            || bounds(&["axis maxs", "axismaxs"])?.is_some()
+        {
+            return Err(Error::unsupported(
+                "NRRD space directions beside spacings, axis mins, or axis maxs",
+            ));
+        }
         let (space_dim, signs) = match get(&["space"]) {
             Some(space) => (3, to_lps(space)?),
             None => (
@@ -121,9 +205,10 @@ pub fn read(path: &Path) -> Result<AnyImage> {
         if axes.len() != ndim {
             return Err(Error::format("space directions count"));
         }
+        // Without overflowing or underflowing on the way.
         let spacing: Vec<f64> = axes
             .iter()
-            .map(|a| a.iter().map(|v| v * v).sum::<f64>().sqrt())
+            .map(|a| a.iter().fold(0.0f64, |sum, &v| sum.hypot(v)))
             .collect();
         geometry = geometry.with_spacing(&spacing)?;
         let direction: Vec<f64> = (0..ndim * ndim)
@@ -144,7 +229,7 @@ pub fn read(path: &Path) -> Result<AnyImage> {
         }
     } else {
         // Without space directions the axes run along the physical ones. A
-        // space to place them in would be guesswork; ITK refuses these too.
+        // space to place them in would be guesswork.
         if get(&["space origin"]).is_some() {
             return Err(Error::unsupported(
                 "NRRD space origin without space directions",
@@ -159,13 +244,6 @@ pub fn read(path: &Path) -> Result<AnyImage> {
             }
             geometry = geometry.with_spacing(&raw::numbers(spacings, ndim, "spacings")?)?;
         }
-        let bounds = |names: &[&str]| -> Result<Option<Vec<f64>>> {
-            let values = get(names)
-                .map(|text| raw::numbers::<f64>(text, ndim, names[0]))
-                .transpose()?;
-            // All "nan" says nothing.
-            Ok(values.filter(|v| v.iter().any(|x| x.is_finite())))
-        };
         if let Some(mins) = bounds(&["axis mins", "axismins"])? {
             if spacings.is_some() {
                 // A cell-centred sample, the default, sits half a step in.
@@ -178,7 +256,7 @@ pub fn read(path: &Path) -> Result<AnyImage> {
                     .enumerate()
                     .map(|(a, (&min, step))| match centers.get(a) {
                         _ if !min.is_finite() => 0.0,
-                        Some(&"node") => min,
+                        Some(center) if center.eq_ignore_ascii_case("node") => min,
                         _ => min + step / 2.0,
                     })
                     .collect();
@@ -194,22 +272,30 @@ pub fn read(path: &Path) -> Result<AnyImage> {
     if get(&["line skip", "lineskip", "byte skip", "byteskip"]).is_some_and(|v| v != "0") {
         return Err(Error::unsupported("NRRD line or byte skip"));
     }
-    let big_endian = get(&["endian"]) == Some("big");
-    if get(&["endian"]).is_none() && pixel_type.size() > 1 && require("encoding")? != "ascii" {
+    // The words of a value, like the names of fields, are in either case.
+    let big_endian = match get(&["endian"]) {
+        None => false,
+        Some(order) if order.eq_ignore_ascii_case("little") => false,
+        Some(order) if order.eq_ignore_ascii_case("big") => true,
+        Some(order) => return Err(Error::unsupported(format!("NRRD endian {order:?}"))),
+    };
+    let encoding = require("encoding")?.to_ascii_lowercase();
+    let text = matches!(encoding.as_str(), "ascii" | "text" | "txt");
+    if get(&["endian"]).is_none() && pixel_type.size() > 1 && !text {
         return Err(Error::format("no NRRD endian"));
     }
     let detached = match get(&["data file", "datafile"]) {
         Some(name) if name.starts_with("LIST") || name.contains('%') => {
             return Err(Error::unsupported("NRRD data split across files"));
         }
-        Some(name) => Some(File::open(raw::detached_path(path, name)?)?),
+        Some(name) => Some(raw::open_detached(path, name)?),
         None => None,
     };
     let data: Box<dyn Read> = match detached {
         Some(file) => Box::new(file),
         None => Box::new(reader),
     };
-    match require("encoding")? {
+    match encoding.as_str() {
         "raw" => raw::read_pixels(data, Compression::None, pixel_type, big_endian, geometry),
         "gzip" | "gz" => {
             raw::read_pixels(data, Compression::Gzip, pixel_type, big_endian, geometry)

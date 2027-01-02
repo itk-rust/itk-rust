@@ -13,7 +13,7 @@ keywords = ["itk", "filter", "medical", "imaging"]
 categories = ["science", "multimedia::images"]
 
 [dependencies]
-itk-core = { version = "0.1.0", path = "../itk-core" }
+itk-core = { version = "0.1.1", path = "../itk-core" }
 
 [lints]
 workspace = true

@@ -39,6 +39,9 @@ pub enum Command {
         /// Also print intensity statistics.
         #[arg(long)]
         stats: bool,
+        /// The series to read, from a DICOM directory holding several.
+        #[arg(long, value_name = "UID")]
+        series: Option<String>,
     },
     /// Change file format or pixel type.
     Convert {
@@ -47,6 +50,9 @@ pub enum Command {
         /// Pixel type: u8, i8, u16, i16, u32, i32, f32, f64. Values saturate.
         #[arg(long = "type", value_name = "TYPE")]
         pixel_type: Option<String>,
+        /// The series to read, from a DICOM directory holding several.
+        #[arg(long, value_name = "UID")]
+        series: Option<String>,
     },
     /// Apply an image filter.
     #[command(subcommand)]

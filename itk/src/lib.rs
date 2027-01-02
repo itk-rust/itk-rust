@@ -29,6 +29,11 @@
 
 #![forbid(unsafe_code)]
 
+// Compiles the examples in the README with the tests.
+#[cfg(all(doctest, feature = "io", feature = "filter"))]
+#[doc = include_str!("../README.md")]
+struct ReadmeExamples;
+
 pub use itk_core::*;
 
 #[cfg(feature = "cli")]

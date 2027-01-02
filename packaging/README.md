@@ -3,7 +3,9 @@
 ## Order
 
 1. Set the version in the root `Cargo.toml` (`[workspace.package]` and each
-   internal dependency), update `CHANGELOG.md` and `CITATION.cff`.
+   internal dependency), update `CHANGELOG.md` and `CITATION.cff`. On the
+   website, update the help text on the command line page
+   (`src/routes/docs/cli/+page.svelte`) and the version on the install page.
 2. Publish the crates. This cannot be undone:
    `cargo publish --workspace --dry-run`, then `cargo publish --workspace`.
    That makes `cargo install itk` work.

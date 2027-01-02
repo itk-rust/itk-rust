@@ -52,6 +52,37 @@ pub fn detached_path(header: &Path, name: &str) -> Result<PathBuf> {
     Ok(header.parent().unwrap_or(Path::new("")).join(relative))
 }
 
+/// Makes the columns of a row-major direction matrix unit vectors, moving their
+/// lengths into the spacing, so that every pixel stays where the file put it.
+pub fn unit_columns(spacing: &mut [f64], direction: &mut [f64]) -> Result<()> {
+    let n = spacing.len();
+    for (c, step) in spacing.iter_mut().enumerate() {
+        let length = (0..n).fold(0.0f64, |sum, r| sum.hypot(direction[r * n + c]));
+        if !(length.is_finite() && length > 0.0) {
+            return Err(Error::format("an axis direction has no usable length"));
+        }
+        // Leave rounding noise alone.
+        if (length - 1.0).abs() > 1e-6 {
+            *step *= length;
+            for r in 0..n {
+                direction[r * n + c] /= length;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Opens the data file a header names, and says which if it cannot.
+pub fn open_detached(header: &Path, name: &str) -> Result<File> {
+    let path = detached_path(header, name)?;
+    File::open(&path).map_err(|e| {
+        Error::Io(std::io::Error::new(
+            e.kind(),
+            format!("{}: {e}", path.display()),
+        ))
+    })
+}
+
 /// Reads exactly the pixels of `geometry`. Never reads or inflates more than
 /// one byte past what the header promises.
 pub fn read_pixels(
@@ -131,7 +162,7 @@ pub fn write_atomically(
 ) -> Result<()> {
     let name = path
         .file_name()
-        .ok_or_else(|| Error::invalid(format!("{} is not a file name", path.display())))?;
+        .ok_or_else(|| Error::invalid(format!("{}: not a file name", path.display())))?;
     let (temporary, file) = new_neighbour(path, name)?;
     let result = (|| {
         let mut writer = std::io::BufWriter::new(file);

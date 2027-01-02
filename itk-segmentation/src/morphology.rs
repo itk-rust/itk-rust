@@ -46,10 +46,11 @@ fn any_under(mask: &Image<u8>, radius: usize, shape: Shape, target: bool) -> Res
     let steps = offsets(geometry.ndim(), radius, shape)?;
     let size = geometry.size4();
     let strides = geometry.strides();
-    Ok((0..geometry.len())
-        .map(|offset| {
-            let index = geometry.index_of(offset);
-            steps.iter().any(|step| {
+    let mut hit = vec![false; geometry.len()];
+    itk_filter::for_each_chunk(&mut hit, |start, chunk| {
+        for (pixel, h) in chunk.iter_mut().enumerate() {
+            let index = geometry.index_of(start + pixel);
+            *h = steps.iter().any(|step| {
                 let mut neighbor = 0;
                 for a in 0..MAX_DIM {
                     match index[a].checked_add_signed(step[a]) {
@@ -58,9 +59,10 @@ fn any_under(mask: &Image<u8>, radius: usize, shape: Shape, target: bool) -> Res
                     }
                 }
                 (mask.data()[neighbor] != 0) == target
-            })
-        })
-        .collect())
+            });
+        }
+    });
+    Ok(hit)
 }
 
 /// Grows the foreground.
@@ -99,13 +101,22 @@ pub fn opening(mask: &Image<u8>, radius: usize, shape: Shape) -> Result<Image<u8
     dilate(&erode(mask, radius, shape)?, radius, shape)
 }
 
-/// Dilation then erosion: closes small gaps.
+/// Dilation then erosion: closes small gaps. The work is done with a background
+/// margin around the image, as ITK's safe border does, so that objects near the
+/// edge do not spread to it.
 ///
 /// # Errors
 ///
-/// If the radius is too large.
+/// If the radius is too large, or so is the image with its margin.
 pub fn closing(mask: &Image<u8>, radius: usize, shape: Shape) -> Result<Image<u8>> {
-    erode(&dilate(mask, radius, shape)?, radius, shape)
+    let geometry = mask.geometry();
+    // Refuses a bad radius before an image is padded by it.
+    offsets(geometry.ndim(), radius, shape)?;
+    let margin = vec![radius; geometry.ndim()];
+    let padded = itk_filter::pad(mask, &margin, &margin, 0)?;
+    let closed = erode(&dilate(&padded, radius, shape)?, radius, shape)?;
+    let inner = itk_filter::region_of_interest(&closed, &margin, geometry.size())?;
+    Image::new(geometry.clone(), inner.into_data())
 }
 
 /// Fills background regions that do not reach the image border.

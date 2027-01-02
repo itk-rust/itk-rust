@@ -18,6 +18,9 @@
 //! takes them as LPS. Where `sform` and `pixdim` disagree on spacing, `sform`
 //! is used. `scl_inter` is ignored when `scl_slope` is zero.
 //!
+//! Directions are always unit vectors: other column lengths in a MetaImage
+//! `TransformMatrix` are moved into the spacing. ITK leaves them in the matrix.
+//!
 //! ```no_run
 //! let image = itk_io::read("head.nii.gz")?;
 //! itk_io::write("head.nrrd", &image)?;
@@ -103,7 +106,58 @@ pub struct WriteOptions {
 /// If the file cannot be read, is malformed, or uses an unsupported feature.
 pub fn read(path: impl AsRef<Path>) -> Result<AnyImage> {
     let path = path.as_ref();
-    match Format::of(path)? {
+    // A path that is not there is reported as that, not as an unknown format.
+    std::fs::metadata(path).map_err(|e| naming(path, e.into()))?;
+    // This names the path itself.
+    let format = Format::of(path)?;
+    read_format(path, format).map_err(|e| naming(path, e))
+}
+
+/// Reads the DICOM series with the given UID from a directory.
+///
+/// # Errors
+///
+/// As [`read()`], and if the path is not a directory or holds no such series.
+#[cfg(feature = "dicom")]
+pub fn read_series(path: impl AsRef<Path>, series_uid: &str) -> Result<AnyImage> {
+    let path = path.as_ref();
+    let chosen = || {
+        if !std::fs::metadata(path)?.is_dir() {
+            return Err(Error::invalid(
+                "a series is chosen from a DICOM directory, not a file",
+            ));
+        }
+        itk_dicom::read_series(path, Some(series_uid))
+    };
+    chosen().map_err(|e| naming(path, e))
+}
+
+/// Says which file an error was about, if it does not already.
+fn naming(path: &Path, error: Error) -> Error {
+    let name = path.display().to_string();
+    let directory = name.trim_end_matches(std::path::is_separator);
+    let named = |message: String| {
+        // Either the path itself, or a file inside the directory it names.
+        let already = message
+            .strip_prefix(directory)
+            .is_some_and(|rest| rest.starts_with(|c| c == ':' || std::path::is_separator(c)));
+        if already {
+            message
+        } else {
+            format!("{name}: {message}")
+        }
+    };
+    match error {
+        Error::Invalid(m) => Error::invalid(named(m)),
+        Error::Unsupported(m) => Error::unsupported(named(m)),
+        Error::Format(m) => Error::format(named(m)),
+        Error::Io(e) => Error::Io(std::io::Error::new(e.kind(), named(e.to_string()))),
+        other => other,
+    }
+}
+
+fn read_format(path: &Path, format: Format) -> Result<AnyImage> {
+    match format {
         Format::Nifti => nifti::read(path),
         Format::Nrrd => nrrd::read(path),
         Format::MetaImage => metaimage::read(path),
@@ -137,7 +191,17 @@ pub fn write(path: impl AsRef<Path>, image: &AnyImage) -> Result<()> {
 /// As [`write()`].
 pub fn write_with(path: impl AsRef<Path>, image: &AnyImage, options: WriteOptions) -> Result<()> {
     let path = path.as_ref();
-    match Format::of(path)? {
+    let format = Format::of(path)?;
+    write_format(path, format, image, options).map_err(|e| naming(path, e))
+}
+
+fn write_format(
+    path: &Path,
+    format: Format,
+    image: &AnyImage,
+    options: WriteOptions,
+) -> Result<()> {
+    match format {
         Format::Nifti => nifti::write(path, image),
         Format::Nrrd => nrrd::write(path, image, options),
         Format::MetaImage => metaimage::write(path, image, options),

@@ -2,7 +2,8 @@
 //! one exists.
 //!
 //! Filters never modify their input. Neighbourhood filters repeat the edge
-//! pixel past the border (ITK's zero-flux Neumann condition).
+//! pixel past the border (ITK's zero-flux Neumann condition). The median uses
+//! all available processors; its result does not depend on how many.
 //!
 //! ```
 //! use itk_core::{Geometry, Image};
@@ -17,6 +18,7 @@
 mod geometry;
 mod intensity;
 mod neighborhood;
+mod parallel;
 mod statistics;
 
 pub use geometry::{
@@ -28,4 +30,7 @@ pub use intensity::{
     normalize, rescale_intensity, shift_scale, subtract,
 };
 pub use neighborhood::{gaussian, gradient, gradient_magnitude, laplacian, mean, median};
+// For the sibling crates; not part of the interface.
+#[doc(hidden)]
+pub use parallel::for_each_chunk;
 pub use statistics::{Statistics, histogram, label_statistics, statistics};

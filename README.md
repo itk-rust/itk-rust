@@ -3,7 +3,7 @@
 Read, write, and process medical images in pure Rust: a set of crates and the
 `itk` command, inspired by the [Insight Toolkit (ITK)](https://itk.org).
 
-> **Status: 0.1.0.** The crates are on crates.io, so `cargo install itk` works.
+> **Status: 0.1.1.** The crates are on crates.io, so `cargo install itk` works.
 > The other package channels below are not all available yet; see
 > [INSTALL.md](INSTALL.md).
 
@@ -44,12 +44,12 @@ itk filter window slice.nrrd slice.png --center 40 --width 80
 ```sh
 cargo install itk                      # any platform with Rust 1.99 or later
 brew install itk-rust/tap/itk          # macOS and Linux
-sudo apt install itk                   # Debian and Ubuntu, after adding our repository
+sudo apt install itk                   # Debian and Ubuntu: not yet available
 ```
 
 ```powershell
 choco install itk                      # Windows
-scoop bucket add itk-rust https://github.com/itk-rust/scoop-bucket
+scoop bucket add itk-rust https://github.com/itk-rust/scoop-bucket   # not yet available
 scoop install itk-rust/itk             # Windows
 ```
 

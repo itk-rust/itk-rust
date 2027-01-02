@@ -63,10 +63,11 @@ impl Geometry {
     ///
     /// # Errors
     ///
-    /// If the count differs from the dimension, or a value is not positive and finite.
+    /// If the count differs from the dimension, or a value is not positive, finite,
+    /// and large enough to hold at full precision.
     pub fn with_spacing(mut self, spacing: &[f64]) -> Result<Self> {
         self.check_len("spacing", spacing.len())?;
-        if !spacing.iter().all(|s| s.is_finite() && *s > 0.0) {
+        if !spacing.iter().all(|s| s.is_normal() && *s > 0.0) {
             return Err(Error::invalid(format!(
                 "spacing {spacing:?} must be positive and finite"
             )));
@@ -93,7 +94,7 @@ impl Geometry {
     ///
     /// # Errors
     ///
-    /// If the count is wrong or the matrix is not invertible.
+    /// If the count is wrong, or the matrix is not finite and invertible.
     pub fn with_direction(mut self, direction: &[f64]) -> Result<Self> {
         let n = self.ndim;
         if direction.len() != n * n {
@@ -101,6 +102,11 @@ impl Geometry {
                 "direction needs {} values, got {}",
                 n * n,
                 direction.len()
+            )));
+        }
+        if !direction.iter().all(|v| v.is_finite()) {
+            return Err(Error::invalid(format!(
+                "direction {direction:?} is not finite"
             )));
         }
         let mut m = identity();

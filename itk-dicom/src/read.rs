@@ -57,8 +57,20 @@ fn is_not_an_image(object: &DefaultDicomObject) -> bool {
         && NOT_IMAGES.iter().any(|prefix| class.starts_with(prefix))
 }
 
-fn open(path: &Path) -> Result<DefaultDicomObject> {
-    guard::check(path).map_err(|e| Error::format(format!("{}: {e}", path.display())))?;
+/// Says which file an error was about, without changing what kind it is.
+fn naming(path: &Path, error: Error) -> Error {
+    let name = path.display();
+    match error {
+        Error::Unsupported(m) => Error::unsupported(format!("{name}: {m}")),
+        Error::Format(m) => Error::format(format!("{name}: {m}")),
+        Error::Io(e) => Error::Io(std::io::Error::new(e.kind(), format!("{name}: {e}"))),
+        other => other,
+    }
+}
+
+/// Checks and parses a file. See [`guard::check`] for `series`.
+fn open(path: &Path, series: &mut Option<String>) -> Result<DefaultDicomObject> {
+    guard::check(path, series).map_err(|e| naming(path, e))?;
     open_file(path).map_err(|e| Error::format(format!("{}: {e}", path.display())))
 }
 
@@ -71,6 +83,12 @@ fn floats<const N: usize>(object: &InMemDicomObject, tag: Tag) -> Result<Option<
     let Some(element) = object.element_opt(tag).ok().flatten() else {
         return Ok(None);
     };
+    // A scanner may leave the slice thickness empty, meaning it is not given.
+    // Empty geometry or scaling is still refused rather than defaulted.
+    let optional = [tags::SLICE_THICKNESS, tags::SPACING_BETWEEN_SLICES].contains(&tag);
+    if optional && element.to_str().is_ok_and(|text| text.trim().is_empty()) {
+        return Ok(None);
+    }
     let values = element
         .to_multi_float64()
         .map_err(|e| Error::format(format!("DICOM {tag}: {e}")))?;
@@ -231,6 +249,13 @@ fn parse(object: &DefaultDicomObject) -> Result<Slice> {
             orientation = floats::<6>(detector, tags::IMAGE_ORIENTATION_PATIENT)?;
         }
     }
+    let orientation = orientation
+        .map(|o| {
+            direction_cosines(o).ok_or_else(|| {
+                Error::format("ImageOrientationPatient is not two perpendicular unit vectors")
+            })
+        })
+        .transpose()?;
     let between_slices = match dose_step(object, frames, position, orientation)? {
         Some(step) => Some(step),
         None => number(tags::SPACING_BETWEEN_SLICES)?
@@ -265,6 +290,30 @@ fn normal(o: &[f64; 6]) -> [f64; 3] {
 
 fn dot(a: &[f64; 3], b: &[f64; 3]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
+}
+
+/// The row and column directions as exactly perpendicular unit vectors, which
+/// the rounded text of the attribute seldom gives. `None` if they are further
+/// from that than rounding explains.
+fn direction_cosines(o: [f64; 6]) -> Option<[f64; 6]> {
+    let row = [o[0], o[1], o[2]];
+    let column = [o[3], o[4], o[5]];
+    // Three decimal places can be off by 1.7e-3.
+    let near = |value: f64, to: f64| (value - to).abs() <= 2e-3;
+    if !(near(dot(&row, &row), 1.0)
+        && near(dot(&column, &column), 1.0)
+        && near(dot(&row, &column), 0.0))
+    {
+        return None;
+    }
+    let unit = |v: [f64; 3]| {
+        let length = dot(&v, &v).sqrt();
+        v.map(|x| x / length)
+    };
+    let row = unit(row);
+    let along = dot(&row, &column);
+    let column = unit(std::array::from_fn(|i| column[i] - along * row[i]));
+    Some([row[0], row[1], row[2], column[0], column[1], column[2]])
 }
 
 fn build(
@@ -310,7 +359,7 @@ fn build(
 ///
 /// If the file is not DICOM, or uses an unsupported encoding.
 pub fn read_file(path: impl AsRef<Path>) -> Result<AnyImage> {
-    let mut slice = parse(&open(path.as_ref())?)?;
+    let mut slice = parse(&open(path.as_ref(), &mut None)?)?;
     let values = std::mem::take(&mut slice.values);
     let mut step = slice.between_slices.unwrap_or(1.0);
     if slice.frames == 1 {
@@ -355,7 +404,20 @@ pub fn read_series(directory: impl AsRef<Path>, series_uid: Option<&str>) -> Res
         if path.file_name().is_some_and(|n| n == "DICOMDIR") {
             continue;
         }
-        let object = open(path)?;
+        let mut compressed_series = None;
+        let object = match open(path, &mut compressed_series) {
+            Ok(object) => object,
+            // A compressed file of a known series matters only to that series.
+            Err(e) => {
+                let Some(uid) = compressed_series else {
+                    return Err(e);
+                };
+                if series_uid.is_none_or(|wanted| wanted == uid) {
+                    series.entry(uid).or_default().push(Err(e));
+                }
+                continue;
+            }
+        };
         if is_not_an_image(&object) {
             continue;
         }
@@ -425,7 +487,13 @@ pub fn read_series(directory: impl AsRef<Path>, series_uid: Option<&str>) -> Res
                 ));
             }
         }
-        if (dot(&step, &axis) - length).abs() > 1e-3 * length {
+        // How far the far end of the stack lies to one side of the slice
+        // normal. The slack covers an orientation rounded to three places and
+        // positions rounded to a hundredth of a millimetre.
+        let span: [f64; 3] = std::array::from_fn(|i| last[i] - origin[i]);
+        let along = dot(&span, &axis);
+        let aside: [f64; 3] = std::array::from_fn(|i| span[i] - along * axis[i]);
+        if dot(&aside, &aside).sqrt() > 2e-3 * dot(&span, &span).sqrt() + 0.01 {
             return Err(Error::unsupported("gantry-tilted (sheared) series"));
         }
         length

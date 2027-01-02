@@ -1,5 +1,7 @@
 use itk_core::{Error, Geometry, Image, MAX_DIM, Pixel, Result};
 
+use crate::parallel::for_each_chunk;
+
 /// Convolves every line along `axis` with a centred kernel of odd length.
 fn convolve(data: &[f64], geometry: &Geometry, axis: usize, kernel: &[f64]) -> Vec<f64> {
     let n = geometry.size4()[axis];
@@ -73,7 +75,8 @@ fn check_radius(radius: usize) -> Result<()> {
     }
 }
 
-/// The mean of a box of `2 * radius + 1` pixels on each side.
+/// The mean of a box of `2 * radius + 1` pixels on each side. An integer mean is
+/// rounded to nearest; ITK's `MeanImageFilter` truncates it.
 ///
 /// # Errors
 ///
@@ -106,30 +109,36 @@ pub fn median<T: Pixel>(image: &Image<T>, radius: usize) -> Result<Image<T>> {
         .checked_pow(ndim as u32)
         .filter(|&n| n <= 1 << 20)
         .ok_or_else(|| Error::invalid("median neighbourhood is too large"))?;
-    let mut window = vec![0.0; count];
-    Image::from_fn(geometry.clone(), |index| {
-        for (k, slot) in window.iter_mut().enumerate() {
-            let mut rest = k;
-            let mut offset = 0;
-            for a in 0..MAX_DIM {
-                let i = if a < ndim {
-                    let i = (index[a] + rest % width).saturating_sub(radius);
-                    rest /= width;
-                    i.min(size[a] - 1)
-                } else {
-                    0
-                };
-                offset += i * strides[a];
+    let mut out = Image::filled(geometry.clone(), T::default())?;
+    for_each_chunk(out.data_mut(), |start, chunk| {
+        let mut window = vec![0.0; count];
+        for (pixel, o) in chunk.iter_mut().enumerate() {
+            let index = geometry.index_of(start + pixel);
+            for (k, slot) in window.iter_mut().enumerate() {
+                let mut rest = k;
+                let mut offset = 0;
+                for a in 0..MAX_DIM {
+                    let i = if a < ndim {
+                        let i = (index[a] + rest % width).saturating_sub(radius);
+                        rest /= width;
+                        i.min(size[a] - 1)
+                    } else {
+                        0
+                    };
+                    offset += i * strides[a];
+                }
+                *slot = image.data()[offset].to_f64();
             }
-            *slot = image.data()[offset].to_f64();
+            let (_, middle, _) = window.select_nth_unstable_by(count / 2, f64::total_cmp);
+            *o = T::from_f64(*middle);
         }
-        let (_, middle, _) = window.select_nth_unstable_by(count / 2, f64::total_cmp);
-        T::from_f64(*middle)
-    })
+    });
+    Ok(out)
 }
 
 /// The gradient per millimetre in physical (LPS) coordinates, one image per
-/// axis, by central differences (one-sided at the border).
+/// axis, by central differences (one-sided at the border, where ITK repeats the
+/// edge pixel and so reports half the slope).
 ///
 /// # Errors
 ///
@@ -168,7 +177,8 @@ pub fn gradient<T: Pixel>(image: &Image<T>) -> Result<Vec<Image<f32>>> {
 }
 
 /// The length of the gradient per millimetre, after optional Gaussian
-/// smoothing (`sigma` in millimetres, zero for none).
+/// smoothing (`sigma` in millimetres, zero for none). Differences are one-sided
+/// at the border, as in [`gradient`], so border values differ from ITK's.
 ///
 /// # Errors
 ///
